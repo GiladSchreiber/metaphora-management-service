@@ -3,9 +3,9 @@ import { parseTaskCell } from '../lib/parseTaskCell'
 import type { AppData, Category, Partner, Task } from '../types'
 
 export const PARTNERS: Partner[] = [
-  { id: 'p-gilad', name: 'גלעד', sortOrder: 0 },
-  { id: 'p-noam', name: 'נועם', sortOrder: 1 },
-  { id: 'p-ariel', name: 'אריאל', sortOrder: 2 },
+  { id: 'p-gilad', name: 'גלעד', sortOrder: 0, isPayer: true },
+  { id: 'p-noam', name: 'נועם', sortOrder: 1, isPayer: true },
+  { id: 'p-ariel', name: 'אריאל', sortOrder: 2, isPayer: false },
 ]
 
 // Columns from the spreadsheet tab "מטאפורה". Empty columns are omitted.

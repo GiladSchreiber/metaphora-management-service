@@ -8,19 +8,48 @@ export interface NamedRecord {
   sortOrder: number
 }
 
-export type Partner = NamedRecord
+export interface Partner extends NamedRecord {
+  /** Can be chosen as the payer of an expense. */
+  isPayer: boolean
+}
 export type Category = NamedRecord
+
+/** Documents read from a photo or PDF. 'unread' means Gemini could not read it yet. */
+export type DocType = 'tax_invoice' | 'credit_note' | 'receipt' | 'other' | 'unread'
 
 export interface Expense {
   id: string
   date: string
   topic: string
-  payerId: string
+  /** null = the company paid (מטאפורה). */
+  payerId: string | null
   categoryId: string
+  /** Total paid, including VAT. Always positive; a credit note subtracts it. */
   amount: number
   description: string
-  receiptUrl: string | null
+  /** null = an expense entered by hand without a document type. */
+  docType: DocType | null
+  supplierName: string
+  supplierTaxId: string | null
+  docNumber: string | null
+  amountBeforeVat: number | null
+  vatAmount: number | null
+  receiptUrls: string[]
+  /** When the files were sent to the accountant. */
+  sentAt: string | null
   createdAt: string
+}
+
+/** Raw JSON returned by the analyze-document edge function. */
+export interface ExtractionResult {
+  doc_type: Exclude<DocType, 'unread'>
+  supplier_name: string | null
+  supplier_tax_id: string | null
+  doc_number: string | null
+  doc_date: string | null
+  total_before_vat: number | null
+  vat_amount: number | null
+  total_with_vat: number | null
 }
 
 export interface TaskUpdate {
@@ -91,12 +120,21 @@ export interface ExpenseDraft {
   id?: string
   date: string
   topic: string
-  payerId: string
+  payerId: string | null
   categoryId: string
   amount: number
   description: string
-  receiptDataUrl?: string | null
-  clearReceipt?: boolean
+  docType?: DocType | null
+  supplierName?: string
+  supplierTaxId?: string | null
+  docNumber?: string | null
+  amountBeforeVat?: number | null
+  vatAmount?: number | null
+  extraction?: ExtractionResult | null
+  /** Stored files to keep. Omit to keep all of them. */
+  keepReceiptUrls?: string[]
+  /** New files as data URLs (JPEG or PDF), added after the kept ones. */
+  newReceipts?: string[]
 }
 
 export interface TaskDraft {
@@ -131,6 +169,7 @@ export interface Repository {
   deleteCategory(id: string): Promise<void>
   saveExpense(input: ExpenseDraft): Promise<void>
   deleteExpense(id: string): Promise<void>
+  setExpensesSent(ids: string[], sent: boolean): Promise<void>
   saveTask(input: TaskDraft): Promise<string>
   deleteTask(id: string): Promise<void>
   setSubtaskDone(taskId: string, subtaskId: string, done: boolean): Promise<void>

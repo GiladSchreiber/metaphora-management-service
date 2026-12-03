@@ -23,6 +23,7 @@ interface AppState {
   deleteCategory: (id: string) => Promise<void>
   saveExpense: (input: ExpenseDraft) => Promise<void>
   deleteExpense: (id: string) => Promise<void>
+  setExpensesSent: (ids: string[], sent: boolean) => Promise<void>
   saveTask: (input: TaskDraft) => Promise<string>
   deleteTask: (id: string) => Promise<void>
   setSubtaskDone: (taskId: string, subtaskId: string, done: boolean) => Promise<void>
@@ -129,6 +130,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteCategory: async id => change(() => repo.deleteCategory(id), get().refresh),
   saveExpense: async input => change(() => repo.saveExpense(input), get().refresh),
   deleteExpense: async id => change(() => repo.deleteExpense(id), get().refresh),
+  setExpensesSent: async (ids, sent) => change(() => repo.setExpensesSent(ids, sent), get().refresh),
   saveTask: async input => {
     const pendingStatus = input.id ? pendingCheckboxes.has(`task:${input.id}`) : false
     const pending = [...pendingCheckboxes.values()].filter(entry => entry.taskId === input.id)

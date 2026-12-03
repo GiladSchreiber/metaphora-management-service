@@ -39,9 +39,27 @@ function read(): AppData {
       detailsMode: taskDetailsMode({ ...task, subtasks: task.subtasks ?? [] }),
     }))
     parsed.contacts = parsed.contacts.map(contact => ({ ...contact, ...contactDetails(contact) }))
+    parsed.partners = parsed.partners.map(partner => ({ ...partner, isPayer: partner.isPayer ?? partner.id !== 'p-ariel' }))
+    parsed.expenses = parsed.expenses.map(expense => upgradeExpense(expense))
     return parsed
   } catch {
     return write(seed())
+  }
+}
+
+/** Expenses stored before receipts had several files and document details. */
+function upgradeExpense(expense: Expense & { receiptUrl?: string | null }): Expense {
+  const { receiptUrl, ...rest } = expense
+  return {
+    ...rest,
+    docType: rest.docType ?? null,
+    supplierName: rest.supplierName ?? '',
+    supplierTaxId: rest.supplierTaxId ?? null,
+    docNumber: rest.docNumber ?? null,
+    amountBeforeVat: rest.amountBeforeVat ?? null,
+    vatAmount: rest.vatAmount ?? null,
+    receiptUrls: rest.receiptUrls ?? (receiptUrl ? [receiptUrl] : []),
+    sentAt: rest.sentAt ?? null,
   }
 }
 
@@ -76,7 +94,7 @@ export class MockRepository implements Repository {
       if (!partner) throw new Error('השותף לא נמצא')
       partner.name = name
     } else {
-      data.partners.push({ id: newId('p'), name, sortOrder: nextOrder(data.partners) })
+      data.partners.push({ id: newId('p'), name, sortOrder: nextOrder(data.partners), isPayer: true })
     }
     write(data)
   }
@@ -115,9 +133,8 @@ export class MockRepository implements Repository {
     const data = read()
     const existing = input.id ? data.expenses.find(expense => expense.id === input.id) : undefined
     if (input.id && !existing) throw new Error('ההוצאה לא נמצאה')
-    let receiptUrl = existing?.receiptUrl ?? null
-    if (input.clearReceipt) receiptUrl = null
-    if (input.receiptDataUrl) receiptUrl = input.receiptDataUrl
+    const previous = existing?.receiptUrls ?? []
+    const kept = input.keepReceiptUrls ? previous.filter(url => input.keepReceiptUrls!.includes(url)) : previous
     const expense: Expense = {
       id: existing?.id ?? newId('exp'),
       date: input.date,
@@ -126,7 +143,14 @@ export class MockRepository implements Repository {
       categoryId: input.categoryId,
       amount: input.amount,
       description: input.description.trim(),
-      receiptUrl,
+      docType: input.docType !== undefined ? input.docType : existing?.docType ?? null,
+      supplierName: (input.supplierName ?? existing?.supplierName ?? '').trim(),
+      supplierTaxId: input.supplierTaxId !== undefined ? input.supplierTaxId : existing?.supplierTaxId ?? null,
+      docNumber: (input.docNumber !== undefined ? input.docNumber : existing?.docNumber ?? null)?.trim() || null,
+      amountBeforeVat: input.amountBeforeVat !== undefined ? input.amountBeforeVat : existing?.amountBeforeVat ?? null,
+      vatAmount: input.vatAmount !== undefined ? input.vatAmount : existing?.vatAmount ?? null,
+      receiptUrls: [...kept, ...(input.newReceipts ?? [])],
+      sentAt: existing?.sentAt ?? null,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     }
     data.expenses = existing
@@ -138,6 +162,13 @@ export class MockRepository implements Repository {
   async deleteExpense(id: string): Promise<void> {
     const data = read()
     data.expenses = data.expenses.filter(expense => expense.id !== id)
+    write(data)
+  }
+
+  async setExpensesSent(ids: string[], sent: boolean): Promise<void> {
+    const data = read()
+    const sentAt = sent ? new Date().toISOString() : null
+    data.expenses = data.expenses.map(expense => ids.includes(expense.id) ? { ...expense, sentAt } : expense)
     write(data)
   }
 

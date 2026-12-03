@@ -163,3 +163,30 @@ it('rejects unsafe supplier links without writing a contact', async () => {
   })).rejects.toThrow()
   expect((await repo.load()).contacts).toEqual([])
 })
+
+it('upgrades a stored single receipt and keeps several files, the payer and the sent mark', async () => {
+  const old = buildSeed([])
+  const stored = {
+    ...old,
+    partners: old.partners.map(partner => ({ id: partner.id, name: partner.name, sortOrder: partner.sortOrder })),
+    expenses: [{
+      id: 'e-old', date: '2026-11-01', topic: 'ישן', payerId: 'p-noam', categoryId: old.categories[0].id,
+      amount: 10, description: '', receiptUrl: 'data:image/jpeg;base64,AA', createdAt: '2026-11-01T00:00:00Z',
+    }],
+  }
+  saved = JSON.stringify(stored)
+  const repo = new MockRepository()
+  let data = await repo.load()
+  expect(data.partners.find(p => p.id === 'p-ariel')?.isPayer).toBe(false)
+  expect(data.expenses[0]).toMatchObject({ receiptUrls: ['data:image/jpeg;base64,AA'], docType: null, sentAt: null })
+
+  await repo.saveExpense({
+    ...data.expenses[0], payerId: null,
+    keepReceiptUrls: [], newReceipts: ['data:application/pdf;base64,BB', 'data:image/jpeg;base64,CC'],
+  })
+  await repo.setExpensesSent(['e-old'], true)
+  data = await new MockRepository().load()
+  expect(data.expenses[0].payerId).toBeNull()
+  expect(data.expenses[0].receiptUrls).toEqual(['data:application/pdf;base64,BB', 'data:image/jpeg;base64,CC'])
+  expect(data.expenses[0].sentAt).not.toBeNull()
+})

@@ -49,7 +49,10 @@ export function CategoryField({
               options={
                 categories.length === 0
                   ? [{ value: '', label: 'אין קטגוריות' }]
-                  : categories.map(category => ({ value: category.id, label: category.name }))
+                  : [
+                      ...(value ? [] : [{ value: '', label: 'בחרו…' }]),
+                      ...categories.map(category => ({ value: category.id, label: category.name })),
+                    ]
               }
             />
             <button type="button" className="icon-btn" onClick={() => setAdding(true)} aria-label="הוסף קטגוריה"><PlusIcon /></button>

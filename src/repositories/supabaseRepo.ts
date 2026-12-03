@@ -10,6 +10,8 @@ import { errorMessage, newId } from '../lib/format'
 import type {
   AppData,
   ContactDraft,
+  DocType,
+  ExtractionResult,
   ContactCategory,
   DeliveryDay,
   OrderingMethod,
@@ -25,19 +27,30 @@ import type {
 
 const BUCKET = 'attachments'
 
-interface PartnerRow { id: string; name: string; sort_order: number }
+interface PartnerRow { id: string; name: string; sort_order: number; is_payer?: boolean }
 interface CategoryRow { id: string; name: string; sort_order: number }
 interface ExpenseRow {
   id: string
   date: string
   topic: string
-  payer_id: string
+  payer_id: string | null
   category_id: string
   amount: number | string
   description: string | null
   receipt_url: string | null
+  doc_type?: DocType | null
+  supplier_name?: string
+  supplier_tax_id?: string | null
+  doc_number?: string | null
+  amount_before_vat?: number | string | null
+  vat_amount?: number | string | null
+  receipt_urls?: string[]
+  sent_at?: string | null
+  extraction?: ExtractionResult | null
   created_at: string
 }
+
+const num = (v: unknown): number | null => (v == null ? null : Number(v))
 interface TaskRow {
   id: string
   parent_task_id?: string | null
@@ -170,36 +183,57 @@ export class SupabaseRepository implements Repository {
     const existing = input.id ? data.expenses.find(expense => expense.id === input.id) : undefined
     if (input.id && !existing) throw new Error('ההוצאה לא נמצאה')
     const id = existing?.id ?? newId('exp')
-    let receiptUrl = existing?.receiptUrl ?? null
-    if (input.clearReceipt) {
-      await this.removeFile(receiptUrl)
-      receiptUrl = null
+    const previous = existing?.receiptUrls ?? []
+    const kept = input.keepReceiptUrls ? previous.filter(url => input.keepReceiptUrls!.includes(url)) : previous
+    const added: string[] = []
+    try {
+      for (const dataUrl of input.newReceipts ?? []) {
+        const path = `expenses/${id}/${crypto.randomUUID()}.${dataUrlExtension(dataUrl)}`
+        added.push(await this.storeFile(path, dataUrl))
+      }
+      const receiptUrls = [...kept, ...added]
+      const { error } = await this.supabase.from('expenses').upsert({
+        id,
+        date: input.date,
+        topic: input.topic.trim(),
+        payer_id: input.payerId,
+        category_id: input.categoryId,
+        amount: input.amount,
+        description: input.description.trim(),
+        doc_type: input.docType !== undefined ? input.docType : existing?.docType ?? null,
+        supplier_name: (input.supplierName ?? existing?.supplierName ?? '').trim(),
+        supplier_tax_id: input.supplierTaxId !== undefined ? input.supplierTaxId : existing?.supplierTaxId ?? null,
+        doc_number: (input.docNumber !== undefined ? input.docNumber : existing?.docNumber ?? null)?.trim() || null,
+        amount_before_vat: input.amountBeforeVat !== undefined ? input.amountBeforeVat : existing?.amountBeforeVat ?? null,
+        vat_amount: input.vatAmount !== undefined ? input.vatAmount : existing?.vatAmount ?? null,
+        receipt_urls: receiptUrls,
+        // Older code reads the first file from here.
+        receipt_url: receiptUrls[0] ?? null,
+        ...(input.extraction !== undefined ? { extraction: input.extraction } : {}),
+        created_at: existing?.createdAt ?? new Date().toISOString(),
+      })
+      throwIf(error)
+    } catch (err) {
+      await this.removeFiles(added)
+      throw err
     }
-    if (input.receiptDataUrl) {
-      const path = `expenses/${id}.${dataUrlExtension(input.receiptDataUrl)}`
-      if (receiptUrl && storagePath(receiptUrl) !== path) await this.removeFile(receiptUrl)
-      receiptUrl = await this.storeFile(path, input.receiptDataUrl)
-    }
-    const row = {
-      id,
-      date: input.date,
-      topic: input.topic.trim(),
-      payer_id: input.payerId,
-      category_id: input.categoryId,
-      amount: input.amount,
-      description: input.description.trim(),
-      receipt_url: receiptUrl,
-      created_at: existing?.createdAt ?? new Date().toISOString(),
-    }
-    const { error } = await this.supabase.from('expenses').upsert(row)
-    throwIf(error)
+    await this.removeFiles(previous.filter(url => !kept.includes(url)))
   }
 
   async deleteExpense(id: string): Promise<void> {
     const data = await this.fetchAll()
     const existing = data.expenses.find(expense => expense.id === id)
-    await this.removeFile(existing?.receiptUrl ?? null)
     const { error } = await this.supabase.from('expenses').delete().eq('id', id)
+    throwIf(error)
+    await this.removeFiles(existing?.receiptUrls ?? [])
+  }
+
+  async setExpensesSent(ids: string[], sent: boolean): Promise<void> {
+    if (ids.length === 0) return
+    const { error } = await this.supabase
+      .from('expenses')
+      .update({ sent_at: sent ? new Date().toISOString() : null })
+      .in('id', ids)
     throwIf(error)
   }
 
@@ -324,7 +358,9 @@ export class SupabaseRepository implements Repository {
     if (meta.tasks_seeded !== '1') {
       const seed = buildSeed([])
       const { error: partnersError } = await this.supabase.from('partners').upsert(
-        seed.partners.map(partner => ({ id: partner.id, name: partner.name, sort_order: partner.sortOrder })),
+        seed.partners.map(partner => ({
+          id: partner.id, name: partner.name, sort_order: partner.sortOrder, is_payer: partner.isPayer,
+        })),
       )
       throwIf(partnersError)
       const { error: categoriesError } = await this.supabase.from('categories').upsert(
@@ -408,7 +444,7 @@ export class SupabaseRepository implements Repository {
 
     return {
       partners: partners
-        .map(row => ({ id: row.id, name: row.name, sortOrder: row.sort_order }))
+        .map(row => ({ id: row.id, name: row.name, sortOrder: row.sort_order, isPayer: row.is_payer ?? true }))
         .sort((a, b) => a.sortOrder - b.sortOrder),
       categories: categories
         .map(row => ({ id: row.id, name: row.name, sortOrder: row.sort_order }))
@@ -421,7 +457,15 @@ export class SupabaseRepository implements Repository {
         categoryId: row.category_id,
         amount: Number(row.amount),
         description: row.description ?? '',
-        receiptUrl: row.receipt_url,
+        docType: row.doc_type ?? null,
+        supplierName: row.supplier_name ?? '',
+        supplierTaxId: row.supplier_tax_id ?? null,
+        docNumber: row.doc_number ?? null,
+        amountBeforeVat: num(row.amount_before_vat),
+        vatAmount: num(row.vat_amount),
+        // Before the receipts migration only receipt_url exists.
+        receiptUrls: row.receipt_urls ?? (row.receipt_url ? [row.receipt_url] : []),
+        sentAt: row.sent_at ?? null,
         createdAt: row.created_at,
       })),
       tasks: tasks.map(row => ({
@@ -499,5 +543,10 @@ export class SupabaseRepository implements Repository {
     const path = storagePath(url)
     if (!path) return
     await this.supabase.storage.from(BUCKET).remove([path])
+  }
+
+  private async removeFiles(urls: string[]): Promise<void> {
+    const paths = urls.map(storagePath).filter((path): path is string => !!path)
+    if (paths.length > 0) await this.supabase.storage.from(BUCKET).remove(paths)
   }
 }

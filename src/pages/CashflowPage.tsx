@@ -1,48 +1,96 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { CategoryField } from '../components/CategoryField'
-import { PlusIcon } from '../components/icons'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ExpenseFields } from '../components/ExpenseFields'
+import { CameraIcon, PlusIcon } from '../components/icons'
+import { ReceiptFilesEditor, ReceiptThumb } from '../components/ReceiptFiles'
 import { Select } from '../components/Select'
-import { Field, Modal } from '../components/ui'
-import { errorMessage, formatDate, formatMoney, monthKey, monthLabel, todayISO } from '../lib/format'
-import { fileToCompressedDataUrl, isPdfUrl, readFileAsDataUrl } from '../lib/image'
-import { partnerName } from '../lib/labels'
+import { Modal } from '../components/ui'
+import {
+  applyExtraction,
+  COMPANY_PAYER,
+  emptyForm,
+  formFromExpense,
+  formToDraft,
+  payerToForm,
+  reanalysisDraft,
+  type ExpenseFormValues,
+} from '../lib/expenseForm'
+import { errorMessage, formatDate, formatMoney, monthKey, monthLabel } from '../lib/format'
+import { isPdfUrl } from '../lib/image'
+import { analyzeReceipt, analyzeStoredReceipts, canAnalyze } from '../lib/receiptAnalysis'
+import {
+  blobToDataUrl,
+  canShareFiles,
+  downloadFile,
+  downloadReceipts,
+  prepareFile,
+  type PendingFile,
+} from '../lib/receiptFiles'
+import {
+  CHOOSABLE_DOC_TYPES,
+  COMPANY_PAYER_LABEL,
+  DOC_TYPE_LABELS,
+  findDuplicate,
+  isSendable,
+  payerLabel,
+  payerPartners,
+  receiptBaseName,
+  signedAmount,
+  supplierNames,
+} from '../lib/receipts'
 import { useAppStore } from '../store/appStore'
-import type { Expense } from '../types'
+import type { Expense, ExtractionResult } from '../types'
 
-const MAX_PDF_BYTES = 10 * 1024 * 1024
+type SentFilter = 'all' | 'unsent' | 'sent'
 
-interface ExpenseForm {
-  id?: string
-  date: string
-  topic: string
-  payerId: string
-  categoryId: string
-  amount: string
-  description: string
-  receiptUrl: string | null
-  receiptDataUrl: string | null
-  clearReceipt: boolean
-}
+const SENT_FILTERS: { value: SentFilter; label: string }[] = [
+  { value: 'all', label: 'הכל' },
+  { value: 'unsent', label: 'לא נשלחו לרו״ח' },
+  { value: 'sent', label: 'נשלחו' },
+]
 
 export function CashflowPage() {
+  const navigate = useNavigate()
   const data = useAppStore(state => state.data)
   const saveExpense = useAppStore(state => state.saveExpense)
   const deleteExpense = useAppStore(state => state.deleteExpense)
+  const setExpensesSent = useAppStore(state => state.setExpensesSent)
+
   const [payerFilter, setPayerFilter] = useState('')
-  const [editing, setEditing] = useState<ExpenseForm | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [typeFilter, setTypeFilter] = useState('')
+  const [sentFilter, setSentFilter] = useState<SentFilter>('all')
+  const [editing, setEditing] = useState<Expense | 'new' | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [preparing, setPreparing] = useState(false)
+  const [prepared, setPrepared] = useState<{ files: File[]; ids: string[] } | null>(null)
+  const [confirmSent, setConfirmSent] = useState<string[] | null>(null)
+  const [retryProgress, setRetryProgress] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const payers = payerPartners(data.partners, data.expenses)
 
   const filtered = useMemo(() => {
     return data.expenses
-      .filter(expense => !payerFilter || expense.payerId === payerFilter)
+      .filter(expense => !payerFilter || payerToForm(expense.payerId) === payerFilter)
+      .filter(expense => !typeFilter || (typeFilter === 'none' ? !expense.docType : expense.docType === typeFilter))
+      .filter(expense => sentFilter === 'all'
+        || (sentFilter === 'sent' ? !!expense.sentAt : isSendable(expense) && !expense.sentAt))
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-  }, [data.expenses, payerFilter])
+  }, [data.expenses, payerFilter, typeFilter, sentFilter])
 
-  const total = filtered.reduce((sum, expense) => sum + expense.amount, 0)
-  const byPayer = data.partners
-    .map(partner => ({
-      name: partner.name,
-      amount: filtered.filter(expense => expense.payerId === partner.id).reduce((sum, expense) => sum + expense.amount, 0),
+  const total = filtered.reduce((sum, expense) => sum + signedAmount(expense), 0)
+  const byPayer = [
+    ...payers.map(partner => ({ key: partner.id, name: partner.name })),
+    { key: COMPANY_PAYER, name: COMPANY_PAYER_LABEL },
+  ]
+    .map(item => ({
+      name: item.name,
+      amount: filtered
+        .filter(expense => payerToForm(expense.payerId) === item.key)
+        .reduce((sum, expense) => sum + signedAmount(expense), 0),
     }))
     .filter(item => item.amount !== 0)
 
@@ -54,44 +102,120 @@ export function CashflowPage() {
     else last.items.push(expense)
   }
 
-  function openNew() {
-    setEditing({
-      date: todayISO(),
-      topic: '',
-      payerId: data.partners[0]?.id ?? '',
-      categoryId: data.categories[0]?.id ?? '',
-      amount: '',
-      description: '',
-      receiptUrl: null,
-      receiptDataUrl: null,
-      clearReceipt: false,
-    })
-  }
-
-  function openExisting(expense: Expense) {
-    setEditing({
-      id: expense.id,
-      date: expense.date,
-      topic: expense.topic,
-      payerId: expense.payerId,
-      categoryId: expense.categoryId,
-      amount: String(expense.amount),
-      description: expense.description,
-      receiptUrl: expense.receiptUrl,
-      receiptDataUrl: null,
-      clearReceipt: false,
-    })
-  }
+  const unread = data.expenses.filter(expense => expense.docType === 'unread' && expense.receiptUrls.length > 0)
+  const sendable = filtered.filter(isSendable)
+  const selectedExpenses = sendable.filter(expense => selected.has(expense.id))
+  const unsentSendable = sendable.filter(expense => !expense.sentAt)
+  const allUnsentSelected = unsentSendable.length > 0 && unsentSendable.every(expense => selected.has(expense.id))
 
   const categoryName = (id: string) => data.categories.find(category => category.id === id)?.name ?? ''
 
+  function toggle(id: string) {
+    setPrepared(null)
+    setSelected(previous => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleAll() {
+    setPrepared(null)
+    setSelected(allUnsentSelected ? new Set() : new Set(unsentSendable.map(expense => expense.id)))
+  }
+
+  // Step 1 downloads the files. Step 2 is a separate tap that opens the share sheet,
+  // because iOS only allows navigator.share() directly inside a tap.
+  async function prepareShare() {
+    setPreparing(true)
+    setError('')
+    setNotice('')
+    try {
+      const files: File[] = []
+      for (const expense of selectedExpenses) {
+        files.push(...await downloadReceipts(expense.receiptUrls, receiptBaseName(expense)))
+      }
+      setPrepared({ files, ids: selectedExpenses.map(expense => expense.id) })
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  async function share() {
+    if (!prepared) return
+    setError('')
+    try {
+      if (canShareFiles(prepared.files)) {
+        await navigator.share({ files: prepared.files })
+      } else {
+        // Desktop: download the files to attach in WhatsApp Web.
+        prepared.files.forEach(downloadFile)
+        setNotice('הקבצים הורדו. צרפו אותם ב-WhatsApp Web.')
+      }
+      setConfirmSent(prepared.ids)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      setError('השיתוף נכשל')
+    }
+  }
+
+  async function markSent(ids: string[], sent: boolean) {
+    setError('')
+    try {
+      await setExpensesSent(ids, sent)
+      setSelected(new Set())
+      setPrepared(null)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function retryUnread() {
+    let ok = 0
+    let failed = 0
+    setError('')
+    for (const [i, expense] of unread.entries()) {
+      setRetryProgress(`${i + 1}/${unread.length}`)
+      try {
+        const ex = await analyzeStoredReceipts(expense.receiptUrls)
+        await saveExpense(reanalysisDraft(expense, ex))
+        ok++
+      } catch {
+        failed++
+      }
+    }
+    setRetryProgress(null)
+    if (failed) setError(`${ok} זוהו, ${failed} עדיין לא נקראו. נסו שוב מאוחר יותר.`)
+  }
+
   return (
-    <main className="page">
+    <main className="page" style={selectedExpenses.length ? { paddingBottom: '9rem' } : undefined}>
       <div className="page-head">
         <h2 className="page-title">תזרים</h2>
-        <button type="button" className="icon-btn" aria-label="הוצאה חדשה" onClick={openNew}>
-          <PlusIcon />
-        </button>
+        <div className="page-tools">
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/cashflow/upload')}>
+            <CameraIcon /> סריקת קבלות
+          </button>
+          <button type="button" className="icon-btn" aria-label="הוצאה חדשה בלי סריקה" onClick={() => setEditing('new')}>
+            <PlusIcon />
+          </button>
+        </div>
+      </div>
+
+      <div className="chips cashflow-chips">
+        {SENT_FILTERS.map(filter => (
+          <button
+            key={filter.value}
+            type="button"
+            className={`chip${sentFilter === filter.value ? ' chip-on' : ''}`}
+            onClick={() => setSentFilter(filter.value)}
+          >
+            {filter.label}
+          </button>
+        ))}
       </div>
 
       <div className="toolbar">
@@ -102,7 +226,19 @@ export function CashflowPage() {
             onChange={setPayerFilter}
             options={[
               { value: '', label: 'כל המשלמים' },
-              ...data.partners.map(partner => ({ value: partner.id, label: partner.name })),
+              ...payers.map(partner => ({ value: partner.id, label: partner.name })),
+              { value: COMPANY_PAYER, label: COMPANY_PAYER_LABEL },
+            ]}
+          />
+          <Select
+            ariaLabel="סינון לפי סוג מסמך"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[
+              { value: '', label: 'כל הסוגים' },
+              ...CHOOSABLE_DOC_TYPES.map(type => ({ value: type, label: DOC_TYPE_LABELS[type] })),
+              { value: 'unread', label: DOC_TYPE_LABELS.unread },
+              { value: 'none', label: 'ללא מסמך' },
             ]}
           />
         </div>
@@ -115,8 +251,29 @@ export function CashflowPage() {
         )}
       </section>
 
+      {unread.length > 0 && (
+        <section className="notice-card">
+          <p className="card-title">{unread.length === 1 ? 'מסמך אחד עוד לא נקרא' : `${unread.length} מסמכים עוד לא נקראו`}</p>
+          <button type="button" className="btn btn-primary" onClick={() => void retryUnread()} disabled={retryProgress !== null}>
+            {retryProgress ? `מזהה ${retryProgress}…` : 'ניסיון חוזר לזיהוי'}
+          </button>
+        </section>
+      )}
+
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="muted">{notice}</p>}
+
+      {unsentSendable.length > 0 && (
+        <label className="select-all">
+          <input type="checkbox" className="check" checked={allUnsentSelected} onChange={toggleAll} />
+          <span>סימון כל מה שלא נשלח</span>
+        </label>
+      )}
+
+      {filtered.length === 0 && <p className="empty">אין הוצאות להצגה.</p>}
+
       {months.map(month => {
-        const monthTotal = month.items.reduce((sum, expense) => sum + expense.amount, 0)
+        const monthTotal = month.items.reduce((sum, expense) => sum + signedAmount(expense), 0)
         return (
           <section key={month.key} className="month">
             <div className="month-head">
@@ -126,22 +283,52 @@ export function CashflowPage() {
             <ul className="list">
               {month.items.map(expense => (
                 <li key={expense.id}>
-                  <article className="card">
-                    <div className="card-top">
-                      <button type="button" className="card-button" onClick={() => openExisting(expense)}>
-                        <div className="card-title">{expense.topic}</div>
-                        <div className="card-meta">
-                          {formatDate(expense.date)} · {partnerName(data.partners, expense.payerId)} · {categoryName(expense.categoryId)}
-                        </div>
-                      </button>
-                      <div className="card-amount">{formatMoney(expense.amount)}</div>
-                    </div>
-                    {expense.description && <p className="card-note">{expense.description}</p>}
-                    {expense.receiptUrl && (isPdfUrl(expense.receiptUrl) ? (
-                      <a className="file-link" href={expense.receiptUrl} target="_blank" rel="noreferrer">קבלה (PDF)</a>
+                  <article className="card expense-card">
+                    {isSendable(expense) ? (
+                      <input
+                        type="checkbox"
+                        className="check"
+                        checked={selected.has(expense.id)}
+                        onChange={() => toggle(expense.id)}
+                        aria-label={`בחירת ${expense.topic}`}
+                      />
                     ) : (
-                      <img className="thumb" src={expense.receiptUrl} alt="קבלה" />
-                    ))}
+                      <span className="check-spacer" aria-hidden="true" />
+                    )}
+                    <div className="expense-body">
+                      <div className="card-top">
+                        <button type="button" className="card-button" onClick={() => setEditing(expense)}>
+                          <div className="card-title">{expense.topic}</div>
+                          <div className="card-meta">
+                            {formatDate(expense.date)} · {payerLabel(data.partners, expense.payerId)} · {categoryName(expense.categoryId)}
+                          </div>
+                        </button>
+                        <div className={`card-amount${expense.docType === 'credit_note' ? ' credit' : ''}`}>
+                          {formatMoney(signedAmount(expense))}
+                        </div>
+                      </div>
+                      {(expense.docType || expense.sentAt) && (
+                        <div className="badges">
+                          {expense.docType && (
+                            <span className={`badge${expense.docType === 'unread' ? ' badge-warn' : ''}`}>
+                              {DOC_TYPE_LABELS[expense.docType]}{expense.docNumber ? ` #${expense.docNumber}` : ''}
+                            </span>
+                          )}
+                          {expense.supplierName && expense.supplierName !== expense.topic && (
+                            <span className="badge">{expense.supplierName}</span>
+                          )}
+                          {expense.sentAt && <span className="badge badge-sent">נשלח לרו״ח</span>}
+                        </div>
+                      )}
+                      {expense.description && <p className="card-note">{expense.description}</p>}
+                      {expense.receiptUrls.length > 0 && (
+                        <div className="receipt-thumbs">
+                          {expense.receiptUrls.map((url, i) => (
+                            <ReceiptThumb key={url} url={url} pdf={isPdfUrl(url)} label={`קבלה ${i + 1}`} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </article>
                 </li>
               ))}
@@ -150,33 +337,73 @@ export function CashflowPage() {
         )
       })}
 
+      {selectedExpenses.length > 0 && (
+        <div className="selection-bar">
+          <p className="muted">נבחרו {selectedExpenses.length} הוצאות</p>
+          <div className="form-actions">
+            {prepared ? (
+              <button type="button" className="btn btn-primary" onClick={() => void share()}>
+                שליחה ב-WhatsApp ({prepared.files.length} קבצים)
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={() => void prepareShare()} disabled={preparing}>
+                {preparing ? 'מכין…' : 'הכנה לשליחה לרו״ח'}
+              </button>
+            )}
+            {selectedExpenses.some(expense => expense.sentAt) ? (
+              <button type="button" className="btn btn-ghost" onClick={() => void markSent(selectedExpenses.map(e => e.id), false)}>
+                סימון כלא נשלח
+              </button>
+            ) : (
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmSent(selectedExpenses.map(e => e.id))}>
+                סימון כנשלח
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {editing && (
         <ExpenseDialog
-          form={editing}
-          setForm={setEditing}
+          expense={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
-          onSave={saveExpense}
-          onDelete={() => setConfirmId(editing.id ?? null)}
+          onDelete={id => setConfirmDelete(id)}
         />
       )}
 
-      {confirmId && (
-        <Modal title="למחוק את ההוצאה?" onClose={() => setConfirmId(null)}>
-          <p>ההוצאה תימחק, כולל הקבלה אם יש.</p>
+      {confirmSent && (
+        <Modal title="לסמן כנשלח לרו״ח?" onClose={() => setConfirmSent(null)}>
+          <p>{confirmSent.length === 1 ? 'ההוצאה תסומן כנשלחה.' : `${confirmSent.length} הוצאות יסומנו כנשלחו.`}</p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => { const ids = confirmSent; setConfirmSent(null); void markSent(ids, true) }}
+            >
+              כן, נשלח
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmSent(null)}>לא</button>
+          </div>
+        </Modal>
+      )}
+
+      {confirmDelete && (
+        <Modal title="למחוק את ההוצאה?" onClose={() => setConfirmDelete(null)}>
+          <p>ההוצאה תימחק, כולל הקבצים שלה.</p>
           <div className="form-actions">
             <button
               type="button"
               className="btn btn-danger"
               onClick={() => {
-                void deleteExpense(confirmId).then(() => {
-                  setConfirmId(null)
+                void deleteExpense(confirmDelete).then(() => {
+                  setConfirmDelete(null)
                   setEditing(null)
                 })
               }}
             >
               מחיקה
             </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirmId(null)}>ביטול</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(null)}>ביטול</button>
           </div>
         </Modal>
       )}
@@ -185,82 +412,86 @@ export function CashflowPage() {
 }
 
 function ExpenseDialog({
-  form,
-  setForm,
+  expense,
   onClose,
-  onSave,
   onDelete,
 }: {
-  form: ExpenseForm
-  setForm: (form: ExpenseForm) => void
+  expense?: Expense
   onClose: () => void
-  onSave: (input: {
-    id?: string
-    date: string
-    topic: string
-    payerId: string
-    categoryId: string
-    amount: number
-    description: string
-    receiptDataUrl?: string | null
-    clearReceipt?: boolean
-  }) => Promise<void>
-  onDelete: () => void
+  onDelete: (id: string) => void
 }) {
-  const partners = useAppStore(state => state.data.partners)
+  const data = useAppStore(state => state.data)
+  const saveExpense = useAppStore(state => state.saveExpense)
+  const setExpensesSent = useAppStore(state => state.setExpensesSent)
+  const [form, setForm] = useState<ExpenseFormValues>(() => expense
+    ? formFromExpense(expense)
+    : emptyForm({ categoryId: data.categories[0]?.id }))
+  const [kept, setKept] = useState<string[]>(expense?.receiptUrls ?? [])
+  const [pending, setPending] = useState<PendingFile[]>([])
+  const [extraction, setExtraction] = useState<ExtractionResult | null | undefined>(undefined)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [reading, setReading] = useState(false)
-  const preview = form.receiptDataUrl || (!form.clearReceipt ? form.receiptUrl : null)
+  const [preparing, setPreparing] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
 
-  async function onFile(file: File | undefined) {
-    if (!file) return
-    setReading(true)
+  const pendingRef = useRef(pending)
+  useEffect(() => { pendingRef.current = pending }, [pending])
+  useEffect(() => () => pendingRef.current.forEach(file => URL.revokeObjectURL(file.previewUrl)), [])
+
+  const suppliers = useMemo(() => supplierNames(data.expenses), [data.expenses])
+  const current = expense ? data.expenses.find(item => item.id === expense.id) ?? expense : undefined
+  const duplicate = findDuplicate(data.expenses, {
+    docType: form.docType || null,
+    docNumber: form.docNumber,
+    supplierName: form.supplierName,
+    supplierTaxId: extraction?.supplier_tax_id ?? current?.supplierTaxId ?? null,
+  }, expense?.id)
+
+  async function addFiles(files: File[]) {
+    setPreparing(true)
     setError('')
     try {
-      if (file.type !== 'application/pdf' && !file.type.startsWith('image/')) {
-        throw new Error('אפשר לצרף רק תמונה או קובץ PDF')
-      }
-      if (file.type === 'application/pdf' && file.size > MAX_PDF_BYTES) {
-        throw new Error('קובץ ה-PDF גדול מדי (עד 10MB)')
-      }
-      const receiptDataUrl = file.type === 'application/pdf'
-        ? await readFileAsDataUrl(file)
-        : await fileToCompressedDataUrl(file)
-      setForm({ ...form, receiptDataUrl, clearReceipt: false })
+      const prepared = await Promise.all(files.map(prepareFile))
+      setPending(previous => [...previous, ...prepared])
     } catch (err) {
       setError(errorMessage(err))
     } finally {
-      setReading(false)
+      setPreparing(false)
     }
   }
 
-  function onInputChange(event: ChangeEvent<HTMLInputElement>) {
-    void onFile(event.target.files?.[0])
-    event.target.value = ''
+  function removePending(index: number) {
+    URL.revokeObjectURL(pending[index].previewUrl)
+    setPending(previous => previous.filter((_, i) => i !== index))
+  }
+
+  async function analyze() {
+    setAnalyzing(true)
+    setError('')
+    try {
+      const ex = pending.length > 0 ? await analyzeReceipt(pending) : await analyzeStoredReceipts(kept)
+      setExtraction(ex)
+      setForm(previous => applyExtraction(previous, ex, data.expenses, suppliers))
+    } catch (err) {
+      setError(`הזיהוי נכשל: ${errorMessage(err)}`)
+    } finally {
+      setAnalyzing(false)
+    }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    const amount = Number(form.amount.replace(/,/g, '').trim())
-    if (!form.topic.trim()) { setError('יש להזין נושא'); return }
-    if (!form.date) { setError('יש לבחור תאריך'); return }
-    if (!form.payerId) { setError('יש לבחור מי שילם'); return }
-    if (!form.categoryId) { setError('יש לבחור קטגוריה'); return }
-    if (!Number.isFinite(amount) || amount <= 0) { setError('יש להזין סכום גדול מאפס'); return }
+    const result = formToDraft(form)
+    if ('error' in result) { setError(result.error); return }
     setSaving(true)
     setError('')
     try {
-      await onSave({
-        id: form.id,
-        date: form.date,
-        topic: form.topic,
-        payerId: form.payerId,
-        categoryId: form.categoryId,
-        amount,
-        description: form.description,
-        receiptDataUrl: form.receiptDataUrl,
-        clearReceipt: form.clearReceipt && !form.receiptDataUrl,
+      await saveExpense({
+        ...result.draft,
+        id: expense?.id,
+        ...(extraction !== undefined ? { extraction, supplierTaxId: extraction?.supplier_tax_id?.replace(/\D/g, '') || null } : {}),
+        keepReceiptUrls: kept,
+        newReceipts: await Promise.all(pending.map(file => blobToDataUrl(file.blob))),
       })
       onClose()
     } catch (err) {
@@ -269,80 +500,62 @@ function ExpenseDialog({
     }
   }
 
+  async function toggleSent() {
+    if (!current) return
+    try {
+      await setExpensesSent([current.id], !current.sentAt)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  const hasFiles = kept.length > 0 || pending.length > 0
+  const busy = saving || preparing || analyzing
+
   return (
-    <Modal title={form.id ? 'עריכת הוצאה' : 'הוצאה חדשה'} onClose={onClose}>
+    <Modal title={expense ? 'עריכת הוצאה' : 'הוצאה חדשה'} onClose={onClose}>
       <form onSubmit={event => void submit(event)}>
-        {error && <p className="error">{error}</p>}
-        <Field label="תאריך">
-          <input type="date" value={form.date} onChange={event => setForm({ ...form, date: event.target.value })} required />
-        </Field>
-        <Field label="נושא">
-          <input value={form.topic} onChange={event => setForm({ ...form, topic: event.target.value })} placeholder="למשל: מקדמה לשיפוץ הבר" />
-        </Field>
-        <Field label="מי שילם">
-          <Select
-            value={form.payerId}
-            onChange={payerId => setForm({ ...form, payerId })}
-            options={partners.map(partner => ({ value: partner.id, label: partner.name }))}
+        {current?.sentAt && (
+          <p className="muted">נשלח לרו״ח ב-{new Date(current.sentAt).toLocaleDateString('he-IL')}</p>
+        )}
+        {duplicate && (
+          <div className="notice-card">
+            <p className="card-title">נראה שהמסמך הזה כבר קיים</p>
+            <p className="muted">
+              {duplicate.topic} מ-{formatDate(duplicate.date)}, {formatMoney(duplicate.amount)}. בדקו שזה לא אותו מסמך.
+            </p>
+          </div>
+        )}
+
+        <div className="field">
+          <span>קבלה / חשבונית</span>
+          <ReceiptFilesEditor
+            kept={kept}
+            pending={pending}
+            onRemoveKept={url => setKept(previous => previous.filter(item => item !== url))}
+            onRemovePending={removePending}
+            onFiles={files => void addFiles(files)}
+            busy={preparing}
           />
-        </Field>
-        <CategoryField value={form.categoryId} onChange={categoryId => setForm({ ...form, categoryId })} />
-        <Field label="סכום">
-          <input inputMode="decimal" value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} placeholder="0" />
-        </Field>
-        <Field label="תיאור">
-          <textarea value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} rows={3} />
-        </Field>
-        <Field label="קבלה">
-          {preview ? (
-            <div className="photo">
-              {isPdfUrl(preview) ? (
-                preview.startsWith('data:') ? (
-                  <span className="file-link">קובץ PDF מצורף</span>
-                ) : (
-                  <a className="file-link" href={preview} target="_blank" rel="noreferrer">קובץ PDF מצורף</a>
-                )
-              ) : (
-                <img src={preview} alt="תצוגה מקדימה של הקבלה" />
-              )}
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setForm({ ...form, receiptUrl: null, receiptDataUrl: null, clearReceipt: true })}
-              >
-                הסרת קבלה
-              </button>
-            </div>
-          ) : (
-            <div className="file-picker">
-              <label className={`btn btn-ghost${reading ? ' disabled' : ''}`}>
-                צילום
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  hidden
-                  disabled={reading}
-                  onChange={onInputChange}
-                />
-              </label>
-              <label className={`btn btn-ghost${reading ? ' disabled' : ''}`}>
-                העלאת קובץ
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  hidden
-                  disabled={reading}
-                  onChange={onInputChange}
-                />
-              </label>
-            </div>
+          {hasFiles && canAnalyze() && (
+            <button type="button" className="btn btn-ghost" onClick={() => void analyze()} disabled={busy}>
+              {analyzing ? 'מזהה…' : 'מילוי אוטומטי מהקובץ'}
+            </button>
           )}
-        </Field>
+        </div>
+
+        <ExpenseFields values={form} onChange={setForm} supplierNames={suppliers} />
+
+        {error && <p className="error">{error}</p>}
         <div className="form-actions">
-          <button className="btn btn-primary" type="submit" disabled={saving || reading}>{saving ? 'שומר…' : 'שמירה'}</button>
+          <button className="btn btn-primary" type="submit" disabled={busy}>{saving ? 'שומר…' : 'שמירה'}</button>
           <button className="btn btn-ghost" type="button" onClick={onClose}>ביטול</button>
-          {form.id && <button className="btn btn-danger" type="button" onClick={onDelete}>מחיקה</button>}
+          {current && isSendable(current) && (
+            <button className="btn btn-ghost" type="button" onClick={() => void toggleSent()} disabled={busy}>
+              {current.sentAt ? 'סימון כלא נשלח' : 'סימון כנשלח לרו״ח'}
+            </button>
+          )}
+          {expense && <button className="btn btn-danger" type="button" onClick={() => onDelete(expense.id)}>מחיקה</button>}
         </div>
       </form>
     </Modal>
