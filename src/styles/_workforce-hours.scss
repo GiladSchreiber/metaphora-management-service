@@ -1,0 +1,86 @@
+@use './variables' as *;
+
+// Report form, my hours, and the admin hours and pay pages.
+
+.hours-form-card { max-width: 560px; }
+
+.shift-form .field input { width: 100%; }
+
+.shift-form-label { display: inline-flex; align-items: center; gap: 6px; }
+
+.help-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid $line;
+  background: white;
+  color: $muted;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.check-row { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; cursor: pointer; }
+
+.register-section {
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: white;
+  padding: 0 12px;
+  margin-bottom: 12px;
+}
+.register-section .field-row { padding-bottom: 4px; }
+
+.register-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  background: none;
+  padding: 12px 0;
+  font-weight: 600;
+}
+
+.chevron { display: inline-block; color: $muted; transition: transform 150ms ease; }
+.chevron-open { transform: rotate(-90deg); }
+
+.edit-closed { text-align: center; padding: 12px 0; }
+.edit-closed-title { font-weight: 700; margin: 0 0 6px; }
+
+.hours-toolbar { align-items: center; }
+.hours-toolbar .filters { flex: 1 1 280px; }
+
+.worker-picker { display: flex; align-items: center; gap: 4px; min-width: min(14rem, 100%); }
+.worker-picker .select { flex: 1; min-width: 0; }
+.worker-picker .icon-btn:disabled { opacity: 0.4; cursor: default; }
+
+.travel-row td { color: $muted; }
+.travel-input {
+  width: 6rem;
+  border: 1px solid $line;
+  border-radius: 8px;
+  padding: 4px 6px;
+  text-align: end;
+}
+
+.hours-days { display: grid; gap: 4px; }
+.hours-day-title { margin: 8px 0 6px; font-size: 1rem; color: $green; }
+
+.holiday-list { margin-bottom: 12px; }
+.holiday-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 12px;
+  padding: 6px 6px 6px 12px;
+}
+.holiday-dates { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.holiday-form { margin-top: 8px; }
+.holiday-form .field input { width: 100%; }
+
+@media (max-width: 640px) {
+  .hours-toolbar .row-actions { width: 100%; }
+}

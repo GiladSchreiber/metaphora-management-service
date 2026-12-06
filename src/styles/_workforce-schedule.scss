@@ -1,0 +1,224 @@
+@use './variables' as *;
+
+// Work arrangement: tabs, arrangement builder, weekly slots, availability and the published view.
+
+.schedule-tabs { margin-bottom: 16px; }
+.schedule-tabs .chip { text-decoration: none; color: $ink; border-radius: 999px; }
+
+// ── Arrangement ──────────────────────────────────────────────────────────────
+
+.arr-status { margin-bottom: 8px; }
+.arr-status-submitted.chip-on { background: $green-soft; border-color: $green; color: $green; }
+.arr-status-vacation.chip-on { background: #fdf4e3; border-color: #ecd5a8; color: $amber; }
+.arr-status-missing.chip-on { background: #fdeceb; border-color: #e7c7c3; color: $danger; }
+.arr-status-list { margin: 0 0 12px; color: $muted; }
+
+.arr-note { margin: 0 0 6px; }
+.arr-summary { display: grid; gap: 10px; }
+.arr-summary-card { border-top: 1px solid $line; padding-top: 8px; }
+.arr-summary-row { display: grid; grid-template-columns: 4rem 3.5rem minmax(0, 1fr) auto; gap: 8px; font-size: 0.92rem; }
+
+.arr-counters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.arr-counter {
+  border: 1px solid $line;
+  background: $paper;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.9rem;
+}
+.arr-counter b { color: $green; margin-inline-start: 4px; }
+.arr-counter-zero b { color: $danger; }
+
+.arr-days { display: grid; gap: 0; }
+.arr-day > summary .muted { font-weight: 400; margin-inline-start: 6px; }
+
+.arr-slot {
+  border: 1px solid $line;
+  border-inline-start: 4px solid $line;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: white;
+}
+.arr-slot-assigned { border-inline-start-color: $green; }
+.arr-slot-available { border-inline-start-color: $amber; }
+.arr-slot-empty { border-inline-start-color: $danger; }
+.arr-slot-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.arr-slot-label { font-weight: 650; }
+.arr-slot-time { color: $muted; font-size: 0.9rem; }
+
+.arr-pills, .arr-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.arr-picker { margin-top: 8px; padding-top: 8px; border-top: 1px dashed $line; }
+.arr-pill {
+  border: 1px solid $line;
+  background: $paper;
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.arr-pill-on { background: $green; border-color: $green; color: white; font-weight: 650; }
+.arr-pill-on .arr-intern { color: inherit; }
+.arr-pill-more { color: $muted; background: transparent; border-style: dashed; }
+.arr-intern { color: $amber; font-size: 0.88rem; }
+
+.arr-modal-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.arr-modal-row select, .arr-modal-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid $line;
+  background: white;
+  border-radius: 12px;
+  padding: 9px 10px;
+}
+
+.arr-publish-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+  padding: 12px 0;
+  background: linear-gradient(transparent, $bg 30%);
+}
+.arr-publish-bar .btn-primary { margin-inline-start: auto; }
+.arr-publish-hint { margin: 0; font-size: 0.85rem; }
+
+// ── Weekly slots ─────────────────────────────────────────────────────────────
+
+.tpl-day { margin-bottom: 18px; }
+.tpl-day h3 { margin: 0; font-size: 1.05rem; color: $green; }
+.tpl-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.tpl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 12px;
+  padding: 4px 6px;
+}
+.tpl-off { opacity: 0.55; }
+.tpl-dragging { border-color: $terracotta; background: #fbeee9; }
+.tpl-handle { cursor: grab; color: $muted; padding: 0 4px; user-select: none; }
+.tpl-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  text-align: start;
+}
+.tpl-label { font-weight: 650; }
+.tpl-actions { display: flex; gap: 2px; }
+.tpl-actions .icon-btn { width: 30px; height: 30px; border: 0; background: transparent; color: $muted; font-size: 12px; }
+.tpl-actions .icon-btn:disabled { opacity: 0.3; }
+.tpl-group { border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; border: 1px solid $line; background: white; }
+.tpl-group-support { border-color: #ecd5a8; color: $amber; }
+.tpl-group-duty { border-color: #b9dccd; color: $green; }
+
+.tpl-form {
+  background: white;
+  border: 1px solid $line;
+  border-radius: 12px;
+  padding: 10px;
+  margin: 6px 0;
+  display: grid;
+  gap: 8px;
+}
+.tpl-form input, .tpl-form select {
+  border: 1px solid $line;
+  background: white;
+  border-radius: 10px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+.tpl-form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tpl-form-row select { flex: 1; }
+.tpl-form .form-actions { margin-top: 0; }
+
+// ── Availability ─────────────────────────────────────────────────────────────
+
+.avail-vacation { color: $ink; font-weight: 600; }
+.avail-day {
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.avail-day h3 { margin: 0; font-size: 1rem; }
+.avail-day h3 .muted { font-weight: 400; }
+.avail-day-blocked { opacity: 0.7; }
+.avail-blocked-on { background: #fdeceb; border-color: #e7c7c3; color: $danger; font-weight: 650; }
+.avail-slots { display: grid; gap: 6px; margin-top: 8px; }
+.avail-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid $line;
+  background: white;
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: start;
+}
+.avail-slot-on { border-color: $green; background: $green-soft; }
+.avail-check {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 1px solid $line;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-size: 0.85rem;
+}
+.avail-slot-on .avail-check { background: $green; border-color: $green; }
+.avail-label { flex: 1; font-weight: 600; }
+.avail-done { text-align: center; }
+.avail-done h3 { margin: 4px 0; }
+.avail-done-mark { font-size: 2rem; color: $green; margin: 0; }
+
+// ── Published arrangement ────────────────────────────────────────────────────
+
+.view-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  background: $paper;
+  border: 1px solid $line;
+  border-inline-start: 4px solid $green;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.view-past { opacity: 0.6; }
+.view-day { background: $paper; border: 1px solid $line; border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+.view-day-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 10px 12px;
+  text-align: start;
+}
+.view-chevron { margin-inline-start: auto; color: $muted; font-size: 0.8rem; }
+.view-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(5rem, auto);
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid $line;
+}
+.view-assignee { font-weight: 600; text-align: end; }
+.view-slot-mine { background: $green-soft; }
+.view-slot-mine .view-assignee { color: $green; }
+.view-slot-empty .view-assignee { color: $muted; font-weight: 400; }

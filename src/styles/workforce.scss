@@ -1,0 +1,122 @@
+@use './variables' as *;
+// Each area keeps its own rules in these files.
+@use './workforce-team';
+@use './workforce-hours';
+@use './workforce-schedule';
+
+// Shared styles for sign-in, team, hours, income and the work arrangement.
+
+// The main menu scrolls sideways when it does not fit.
+.nav {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.nav::-webkit-scrollbar { display: none; }
+.nav-link { white-space: nowrap; flex: none; }
+
+.nav-user {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: $paper;
+  border: 1px solid $line;
+  color: $terracotta-dark;
+  font-weight: 700;
+  text-decoration: none;
+}
+.nav-user.active { border-color: $terracotta; }
+
+// Sign-in, sign-up and waiting screens.
+.auth-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.auth-card {
+  width: min(420px, 100%);
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 22px;
+  padding: 24px 20px;
+  box-shadow: $shadow;
+}
+.auth-logo { width: 140px; height: auto; margin: 0 auto 8px; }
+.auth-title { margin: 0 0 4px; text-align: center; font-size: 1.35rem; }
+.auth-lede { margin: 0 0 18px; text-align: center; color: $muted; }
+.auth-card .field input { width: 100%; }
+.auth-code input { letter-spacing: 0.4em; text-align: center; font-size: 1.3rem; direction: ltr; }
+.auth-links { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.link-btn { background: none; border: 0; padding: 0; color: $green; text-decoration: underline; }
+.local-note { background: #fdf4e3; border: 1px solid #ecd5a8; color: $amber; border-radius: 12px; padding: 8px 12px; margin-bottom: 14px; font-size: 0.92rem; }
+
+.field input, .field select { width: 100%; }
+.field input, .field select, .field textarea {
+  border: 1px solid $line;
+  background: white;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.field-hint { color: $muted; font-size: 0.88rem; margin: -6px 0 12px; }
+.field-error { color: $danger; font-size: 0.88rem; }
+.section-title { margin: 18px 0 8px; font-size: 1rem; color: $green; }
+
+// Tables of hours, pay and income.
+.table-wrap {
+  overflow-x: auto;
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.data-table th, .data-table td { padding: 10px 12px; text-align: start; border-bottom: 1px solid $line; white-space: nowrap; }
+.data-table th { color: $muted; font-weight: 600; font-size: 0.85rem; background: rgba(243, 238, 228, 0.6); }
+.data-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tfoot td { font-weight: 700; border-top: 2px solid $line; border-bottom: 0; }
+.data-table .row-link { cursor: pointer; }
+.data-table .row-link:hover { background: $green-soft; }
+.data-table .name-cell { font-weight: 600; white-space: normal; }
+
+// Summary numbers.
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.stat-card {
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+.stat-label { color: $muted; font-size: 0.88rem; }
+.stat-value { font-family: $display; font-size: 1.5rem; color: $terracotta-dark; }
+.stat-sub { color: $muted; font-size: 0.82rem; }
+.trend-up { color: $green; }
+.trend-down { color: $danger; }
+
+// Two or three choices in a row.
+.segmented { display: inline-flex; background: $paper; border: 1px solid $line; border-radius: 999px; padding: 3px; gap: 2px; }
+.segmented button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; color: $muted; }
+.segmented button.on { background: $green-soft; color: $green; font-weight: 650; }
+
+.role-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.role-badge { border-radius: 999px; padding: 1px 9px; font-size: 0.8rem; border: 1px solid $line; background: white; }
+.role-admin { border-color: #e7c7c3; color: $terracotta-dark; }
+.role-duty { border-color: #b9dccd; color: $green; }
+.role-scheduler { border-color: #ecd5a8; color: $amber; }
+
+.shift-type { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 0.8rem; background: $green-soft; color: $green; }
+.shift-type-flat { background: #fdf4e3; color: $amber; }
+
+.collapsible { background: $paper; border: 1px solid $line; border-radius: 14px; margin-bottom: 10px; }
+.collapsible > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+.collapsible > div { padding: 0 14px 12px; }
+
+.warning-list { display: grid; gap: 6px; margin: 12px 0; }
+.warning-item { background: #fdf4e3; border: 1px solid #ecd5a8; color: $amber; border-radius: 12px; padding: 8px 12px; }

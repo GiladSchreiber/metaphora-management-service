@@ -1,0 +1,540 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { normalizeWeekStart } from '../../lib/workforce/scheduling'
+import type {
+  AvailabilitySubmission,
+  HolidayInput,
+  HolidayPeriod,
+  Role,
+  ScheduleAssignment,
+  ScheduleWeek,
+  ShabbatSetting,
+  Shift,
+  ShiftInput,
+  ShiftType,
+  SlotGroup,
+  SlotTemplate,
+  WeekData,
+  WeekSlotOverride,
+  Worker,
+  WorkerPatch,
+  WorkerRegistration,
+  WorkerStatus,
+} from '../../lib/workforce/types'
+import type { AuthGateway, WorkforceRepository } from './types'
+
+function check(error: { message: string; code?: string } | null): void {
+  if (!error) return
+  if (error.code === '42501' || /row-level security|permission denied/i.test(error.message)) {
+    throw new Error('אין הרשאה לפעולה הזו')
+  }
+  if (/relation .* does not exist|schema cache/i.test(error.message)) {
+    throw new Error('חסרות טבלאות עובדים במסד. הריצו את supabase/migrations/202612060001_workforce.sql.')
+  }
+  throw new Error(error.message)
+}
+
+const num = (value: unknown): number | undefined => (value == null ? undefined : Number(value))
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+export class SupabaseAuthGateway implements AuthGateway {
+  readonly sendsEmail = true
+  private readonly supabase: SupabaseClient
+
+  constructor(supabase: SupabaseClient) {
+    this.supabase = supabase
+  }
+
+  async currentEmail(): Promise<string | null> {
+    const { data } = await this.supabase.auth.getSession()
+    return data.session?.user.email ?? null
+  }
+
+  onChange(listener: (email: string | null) => void): () => void {
+    const { data } = this.supabase.auth.onAuthStateChange((_event, session) => {
+      listener(session?.user.email ?? null)
+    })
+    return () => data.subscription.unsubscribe()
+  }
+
+  async sendCode(email: string): Promise<void> {
+    const { error } = await this.supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
+    })
+    if (error) {
+      if (error.status === 429 || /rate limit/i.test(error.message)) {
+        throw new Error('נשלחו יותר מדי מיילים. נסו שוב בעוד כמה דקות.')
+      }
+      throw new Error(error.message)
+    }
+  }
+
+  async verifyCode(email: string, code: string): Promise<void> {
+    const { error } = await this.supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: code.trim(),
+      type: 'email',
+    })
+    if (error) throw new Error('הקוד שגוי או שפג תוקפו. בקשו קוד חדש.')
+  }
+
+  async signInWithPassword(email: string, password: string): Promise<void> {
+    const { error } = await this.supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+    if (error) throw new Error('המייל או הסיסמה שגויים')
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await this.supabase.auth.signOut()
+    if (error) throw new Error(error.message)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rows
+// ---------------------------------------------------------------------------
+
+interface WorkerRow {
+  id: string
+  name: string
+  email?: string
+  roles: Role[]
+  status: WorkerStatus
+  hourly_wage?: number | string
+  wage_from?: string | null
+  prev_wage?: number | string | null
+  id_number?: string
+  phone?: string
+  bank_number?: string
+  bank_branch?: string
+  bank_account?: string
+  created_at?: string
+}
+
+function toWorker(row: WorkerRow): Worker {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email ?? '',
+    roles: row.roles ?? [],
+    status: row.status,
+    hourlyWage: Number(row.hourly_wage ?? 0),
+    wageFrom: row.wage_from ?? null,
+    prevWage: row.prev_wage == null ? null : Number(row.prev_wage),
+    idNumber: row.id_number ?? '',
+    phone: row.phone ?? '',
+    bankNumber: row.bank_number ?? '',
+    bankBranch: row.bank_branch ?? '',
+    bankAccount: row.bank_account ?? '',
+    createdAt: row.created_at ?? '',
+  }
+}
+
+function workerPatchRow(patch: WorkerPatch): Record<string, unknown> {
+  const row: Record<string, unknown> = {}
+  if (patch.name !== undefined) row.name = patch.name.trim()
+  if (patch.roles !== undefined) row.roles = patch.roles
+  if (patch.status !== undefined) row.status = patch.status
+  if (patch.hourlyWage !== undefined) row.hourly_wage = patch.hourlyWage
+  if (patch.wageFrom !== undefined) row.wage_from = patch.wageFrom || null
+  if (patch.prevWage !== undefined) row.prev_wage = patch.prevWage
+  if (patch.idNumber !== undefined) row.id_number = patch.idNumber.trim()
+  if (patch.phone !== undefined) row.phone = patch.phone.trim()
+  if (patch.bankNumber !== undefined) row.bank_number = patch.bankNumber.trim()
+  if (patch.bankBranch !== undefined) row.bank_branch = patch.bankBranch.trim()
+  if (patch.bankAccount !== undefined) row.bank_account = patch.bankAccount.trim()
+  return row
+}
+
+interface ShiftRow {
+  id: string
+  employee_id: string
+  date: string
+  type: ShiftType
+  start_time: string
+  end_time: string
+  note: string | null
+  revenue: number | string | null
+  cash: number | string | null
+  credit: number | string | null
+  tips: number | string | null
+  amount: number | string | null
+  submitted_at: string
+  updated_at: string | null
+}
+
+function toShift(row: ShiftRow): Shift {
+  return {
+    id: row.id,
+    employeeId: row.employee_id,
+    date: row.date,
+    type: row.type,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    note: row.note ?? undefined,
+    revenue: num(row.revenue),
+    cash: num(row.cash),
+    credit: num(row.credit),
+    tips: num(row.tips),
+    amount: num(row.amount),
+    submittedAt: row.submitted_at,
+    updatedAt: row.updated_at ?? undefined,
+  }
+}
+
+function shiftRow(input: Partial<ShiftInput>): Record<string, unknown> {
+  const row: Record<string, unknown> = {}
+  if (input.employeeId !== undefined) row.employee_id = input.employeeId
+  if (input.date !== undefined) row.date = input.date
+  if (input.type !== undefined) row.type = input.type
+  if (input.startTime !== undefined) row.start_time = input.startTime
+  if (input.endTime !== undefined) row.end_time = input.endTime
+  if ('note' in input) row.note = input.note?.trim() || null
+  // Register fields are written explicitly so clearing a value saves null.
+  for (const [key, column] of [['revenue', 'revenue'], ['cash', 'cash'], ['credit', 'credit'], ['tips', 'tips'], ['amount', 'amount']] as const) {
+    if (key in input) row[column] = input[key] ?? null
+  }
+  return row
+}
+
+interface HolidayRow {
+  id: string
+  start_date: string
+  start_time: string
+  end_date: string
+  end_time: string
+  rate: HolidayPeriod['rate']
+  label: string | null
+}
+
+function toHoliday(row: HolidayRow): HolidayPeriod {
+  return {
+    id: row.id,
+    startDate: row.start_date,
+    startTime: row.start_time,
+    endDate: row.end_date,
+    endTime: row.end_time,
+    rate: row.rate,
+    label: row.label ?? undefined,
+  }
+}
+
+function holidayRow(input: HolidayInput) {
+  return {
+    start_date: input.startDate,
+    start_time: input.startTime,
+    end_date: input.endDate,
+    end_time: input.endTime,
+    rate: input.rate,
+    label: input.rate === '200' ? input.label?.trim() || null : null,
+  }
+}
+
+interface TemplateRow {
+  id: string
+  day_of_week: number
+  label: string
+  grp: SlotGroup
+  start_time: string
+  end_time: string
+  sort_order: number
+  is_active: boolean
+}
+
+interface OverrideRow {
+  id: string
+  week_start: string
+  slot_id: string | null
+  is_removed: boolean
+  day_of_week: number | null
+  label: string | null
+  grp: SlotGroup | null
+  start_time: string | null
+  end_time: string | null
+  sort_order: number | null
+}
+
+function toOverride(row: OverrideRow): WeekSlotOverride {
+  return {
+    id: row.id,
+    weekStart: normalizeWeekStart(row.week_start),
+    slotId: row.slot_id ?? undefined,
+    isRemoved: row.is_removed,
+    dayOfWeek: row.day_of_week ?? undefined,
+    label: row.label ?? undefined,
+    group: row.grp ?? undefined,
+    startTime: row.start_time ?? undefined,
+    endTime: row.end_time ?? undefined,
+    sortOrder: row.sort_order ?? undefined,
+  }
+}
+
+interface SubmissionRow {
+  id: string
+  week_start: string
+  employee_id: string
+  is_vacation: boolean
+  notes: string | null
+  selected_slot_ids: string[] | null
+  blocked_days: number[] | null
+  submitted_at: string
+}
+
+function toSubmission(row: SubmissionRow): AvailabilitySubmission {
+  return {
+    id: row.id,
+    weekStart: normalizeWeekStart(row.week_start),
+    employeeId: row.employee_id,
+    isVacation: row.is_vacation,
+    notes: row.notes ?? '',
+    selectedSlotIds: row.selected_slot_ids ?? [],
+    blockedDays: row.blocked_days ?? [],
+    submittedAt: row.submitted_at,
+  }
+}
+
+interface AssignmentRow {
+  week_start: string
+  slot_id: string
+  employee_id: string | null
+  internship_note: string | null
+}
+
+interface WeekRow {
+  week_start: string
+  title: string
+  is_published: boolean
+  published_at: string | null
+}
+
+function toWeek(row: WeekRow): ScheduleWeek {
+  return {
+    weekStart: normalizeWeekStart(row.week_start),
+    title: row.title,
+    isPublished: row.is_published,
+    publishedAt: row.published_at,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Repository
+// ---------------------------------------------------------------------------
+
+export class SupabaseWorkforceRepository implements WorkforceRepository {
+  private readonly supabase: SupabaseClient
+
+  constructor(supabase: SupabaseClient) {
+    this.supabase = supabase
+  }
+
+  async getMyWorker(): Promise<Worker | null> {
+    const { data: auth } = await this.supabase.auth.getUser()
+    if (!auth.user) return null
+    const { data, error } = await this.supabase.from('workers').select('*').eq('auth_user_id', auth.user.id).maybeSingle()
+    check(error)
+    return data ? toWorker(data as WorkerRow) : null
+  }
+
+  async registerWorker(input: WorkerRegistration): Promise<Worker> {
+    const { data, error } = await this.supabase.rpc('register_worker', {
+      p_name: input.name,
+      p_id_number: input.idNumber,
+      p_phone: input.phone,
+      p_bank_number: input.bankNumber,
+      p_bank_branch: input.bankBranch,
+      p_bank_account: input.bankAccount,
+    })
+    check(error)
+    return toWorker(data as WorkerRow)
+  }
+
+  async listWorkers(full: boolean): Promise<Worker[]> {
+    const { data, error } = full
+      ? await this.supabase.from('workers').select('*').order('name')
+      : await this.supabase.from('worker_directory').select('*').order('name')
+    check(error)
+    return (data as WorkerRow[]).map(toWorker)
+  }
+
+  async updateWorker(id: string, patch: WorkerPatch): Promise<Worker> {
+    const { data, error } = await this.supabase.from('workers').update(workerPatchRow(patch)).eq('id', id).select().single()
+    check(error)
+    return toWorker(data as WorkerRow)
+  }
+
+  async listShifts(): Promise<Shift[]> {
+    // PostgREST returns at most 1000 rows per request, so read in pages.
+    const rows: ShiftRow[] = []
+    const page = 1000
+    for (let from = 0; ; from += page) {
+      const { data, error } = await this.supabase.from('shifts').select('*').order('date').order('id').range(from, from + page - 1)
+      check(error)
+      rows.push(...(data as ShiftRow[]))
+      if (!data || data.length < page) break
+    }
+    return rows.map(toShift)
+  }
+
+  async createShift(input: ShiftInput): Promise<Shift> {
+    const { data, error } = await this.supabase.from('shifts').insert(shiftRow(input)).select().single()
+    check(error)
+    return toShift(data as ShiftRow)
+  }
+
+  async updateShift(id: string, input: Partial<ShiftInput>): Promise<Shift> {
+    const { data, error } = await this.supabase.from('shifts').update(shiftRow(input)).eq('id', id).select().maybeSingle()
+    check(error)
+    if (!data) throw new Error('אי אפשר לערוך את הדיווח. ניתן לערוך רק עד סוף היום שאחרי השליחה.')
+    return toShift(data as ShiftRow)
+  }
+
+  async deleteShift(id: string): Promise<void> {
+    const { error } = await this.supabase.from('shifts').delete().eq('id', id)
+    check(error)
+  }
+
+  async listShabbatSettings(): Promise<ShabbatSetting[]> {
+    const { data, error } = await this.supabase.from('shabbat_settings').select('*')
+    check(error)
+    return (data as { month: string; friday_start: string; saturday_end: string }[]).map(row => ({
+      month: row.month,
+      fridayStart: row.friday_start,
+      saturdayEnd: row.saturday_end,
+    }))
+  }
+
+  async saveShabbatSetting(setting: ShabbatSetting): Promise<void> {
+    const { error } = await this.supabase.from('shabbat_settings').upsert({
+      month: setting.month,
+      friday_start: setting.fridayStart,
+      saturday_end: setting.saturdayEnd,
+    })
+    check(error)
+  }
+
+  async listHolidays(): Promise<HolidayPeriod[]> {
+    const { data, error } = await this.supabase.from('holiday_settings').select('*').order('start_date').order('start_time')
+    check(error)
+    return (data as HolidayRow[]).map(toHoliday)
+  }
+
+  async createHoliday(input: HolidayInput): Promise<HolidayPeriod> {
+    const { data, error } = await this.supabase.from('holiday_settings').insert(holidayRow(input)).select().single()
+    check(error)
+    return toHoliday(data as HolidayRow)
+  }
+
+  async updateHoliday(id: string, input: HolidayInput): Promise<HolidayPeriod> {
+    const { data, error } = await this.supabase.from('holiday_settings').update(holidayRow(input)).eq('id', id).select().single()
+    check(error)
+    return toHoliday(data as HolidayRow)
+  }
+
+  async deleteHoliday(id: string): Promise<void> {
+    const { error } = await this.supabase.from('holiday_settings').delete().eq('id', id)
+    check(error)
+  }
+
+  async listTemplates(): Promise<SlotTemplate[]> {
+    const { data, error } = await this.supabase.from('shift_templates').select('*').order('day_of_week').order('sort_order')
+    check(error)
+    return (data as TemplateRow[]).map(row => ({
+      id: row.id,
+      dayOfWeek: row.day_of_week,
+      label: row.label,
+      group: row.grp,
+      startTime: row.start_time,
+      endTime: row.end_time,
+      sortOrder: row.sort_order,
+      isActive: row.is_active,
+    }))
+  }
+
+  async saveTemplates(templates: SlotTemplate[]): Promise<void> {
+    if (templates.length === 0) return
+    const { error } = await this.supabase.from('shift_templates').upsert(templates.map(template => ({
+      id: template.id,
+      day_of_week: template.dayOfWeek,
+      label: template.label,
+      grp: template.group,
+      start_time: template.startTime,
+      end_time: template.endTime,
+      sort_order: template.sortOrder,
+      is_active: template.isActive,
+    })))
+    check(error)
+  }
+
+  async deleteTemplate(id: string): Promise<void> {
+    const { error } = await this.supabase.from('shift_templates').delete().eq('id', id)
+    check(error)
+  }
+
+  async getWeekData(weekStart: string): Promise<WeekData> {
+    const week = normalizeWeekStart(weekStart)
+    const [overrides, submissions, assignments, weeks] = await Promise.all([
+      this.supabase.from('week_slot_overrides').select('*').eq('week_start', week),
+      this.supabase.from('availability_submissions').select('*').eq('week_start', week),
+      this.supabase.from('schedule_assignments').select('*').eq('week_start', week),
+      this.supabase.from('schedule_weeks').select('*').eq('week_start', week).maybeSingle(),
+    ])
+    check(overrides.error)
+    check(submissions.error)
+    check(assignments.error)
+    check(weeks.error)
+    return {
+      overrides: (overrides.data as OverrideRow[]).map(toOverride),
+      submissions: (submissions.data as SubmissionRow[]).map(toSubmission),
+      assignments: (assignments.data as AssignmentRow[]).map(row => ({
+        weekStart: normalizeWeekStart(row.week_start),
+        slotId: row.slot_id,
+        employeeId: row.employee_id,
+        internshipNote: row.internship_note,
+      })),
+      week: weeks.data ? toWeek(weeks.data as WeekRow) : null,
+    }
+  }
+
+
+  async saveSubmission(input: Omit<AvailabilitySubmission, 'id'>): Promise<AvailabilitySubmission> {
+    const { data, error } = await this.supabase.from('availability_submissions').upsert({
+      week_start: input.weekStart,
+      employee_id: input.employeeId,
+      is_vacation: input.isVacation,
+      notes: input.notes.trim(),
+      selected_slot_ids: input.selectedSlotIds,
+      blocked_days: input.blockedDays,
+      submitted_at: input.submittedAt,
+    }, { onConflict: 'week_start,employee_id' }).select().single()
+    check(error)
+    return toSubmission(data as SubmissionRow)
+  }
+
+  async saveAssignment(input: ScheduleAssignment): Promise<void> {
+    const { error } = await this.supabase.from('schedule_assignments').upsert({
+      week_start: input.weekStart,
+      slot_id: input.slotId,
+      employee_id: input.employeeId,
+      internship_note: input.internshipNote,
+    }, { onConflict: 'week_start,slot_id' })
+    check(error)
+  }
+
+  async deleteAssignment(weekStart: string, slotId: string): Promise<void> {
+    const { error } = await this.supabase.from('schedule_assignments').delete().eq('week_start', weekStart).eq('slot_id', slotId)
+    check(error)
+  }
+
+  async saveWeek(input: ScheduleWeek): Promise<ScheduleWeek> {
+    const { data, error } = await this.supabase.from('schedule_weeks').upsert({
+      week_start: input.weekStart,
+      title: input.title,
+      is_published: input.isPublished,
+      published_at: input.publishedAt,
+    }, { onConflict: 'week_start' }).select().single()
+    check(error)
+    return toWeek(data as WeekRow)
+  }
+}

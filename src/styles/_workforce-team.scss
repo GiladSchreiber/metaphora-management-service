@@ -1,0 +1,41 @@
+@use './variables' as *;
+
+// Team list and worker details.
+.team-pending { margin-bottom: 18px; }
+.team-pending-card {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: start;
+  border-inline-start: 4px solid $amber;
+}
+.worker-section { margin-bottom: 12px; }
+.worker-section .section-title { margin-top: 0; }
+.worker-section .task-details { margin: 0; }
+.worker-roles { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.worker-roles legend { font-weight: 500; margin-bottom: 6px; }
+.worker-roles .chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: 999px; }
+.worker-roles .chip input { margin: 0; accent-color: $green; }
+
+// Overview chart.
+.chart-card {
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+}
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.chart-head h3 { margin: 0; font-size: 1rem; }
+.chart-wrap { width: 100%; }
+.chart-tooltip {
+  direction: rtl;
+  background: $paper;
+  border: 1px solid $line;
+  border-radius: 10px;
+  padding: 6px 10px;
+  box-shadow: $shadow;
+  font-size: 0.85rem;
+}
+.chart-tooltip p { margin: 2px 0; }
+.chart-tooltip-label { font-weight: 650; }
