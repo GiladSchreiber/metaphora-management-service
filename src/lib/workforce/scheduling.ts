@@ -83,9 +83,10 @@ export function getEffectiveSlotsForWeek(
 /** Starting weekly slots. Change them on the arrangement settings page. */
 export function defaultTemplates(): SlotTemplate[] {
   const keys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
-  return keys.map((key, dayOfWeek) => (
-    { id: `t-${key}-1`, dayOfWeek, label: 'בוקר', group: 'main' as const, startTime: '08:00', endTime: '16:00', sortOrder: 1, isActive: true }
-  ))
+  return keys.flatMap((key, dayOfWeek) => [
+    { id: `t-${key}-1`, dayOfWeek, label: 'בוקר', group: 'main' as const, startTime: '08:00', endTime: '16:00', sortOrder: 1, isActive: true },
+    { id: `t-${key}-2`, dayOfWeek, label: 'מטבח בוקר', group: 'kitchen' as const, startTime: '11:00', endTime: '16:00', sortOrder: 2, isActive: true },
+  ])
 }
 
 interface AssignmentDisplay {
@@ -111,6 +112,8 @@ export function buildArrangementMessage(title: string, slots: WeekSlot[], assign
     lines.push(`${DAY_NAMES[dow]}:`)
     const main = daySlots.filter(slot => slot.group === 'main').map(slot => part(slot, false))
     if (main.length) lines.push(main.join(', '))
+    const kitchen = daySlots.filter(slot => slot.group === 'kitchen').map(slot => part(slot, true))
+    if (kitchen.length) lines.push(`מטבח: ${kitchen.join(', ')}`)
     const support = daySlots.filter(slot => slot.group === 'support').map(slot => part(slot, false))
     if (support.length) lines.push(`תגבור: ${support.join(', ')}`)
     const duty = daySlots

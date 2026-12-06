@@ -296,7 +296,7 @@ create table if not exists public.shift_templates (
   id           text primary key,
   day_of_week  smallint not null check (day_of_week between 0 and 6),
   label        text not null,
-  grp          text not null check (grp in ('main', 'support', 'duty')),
+  grp          text not null check (grp in ('main', 'kitchen', 'support', 'duty')),
   start_time   text not null check (start_time ~ '^\d{2}:\d{2}$'),
   end_time     text not null check (end_time ~ '^\d{2}:\d{2}$'),
   sort_order   int not null default 0,
@@ -312,7 +312,7 @@ create table if not exists public.week_slot_overrides (
   is_removed   boolean not null default false,
   day_of_week  smallint check (day_of_week between 0 and 6),
   label        text,
-  grp          text check (grp in ('main', 'support', 'duty')),
+  grp          text check (grp in ('main', 'kitchen', 'support', 'duty')),
   start_time   text,
   end_time     text,
   sort_order   int,
@@ -351,11 +351,12 @@ create table if not exists public.schedule_assignments (
 
 -- Starting weekly slots. Edit them in the app under סידור ← הגדרת משמרות.
 insert into public.shift_templates (id, day_of_week, label, grp, start_time, end_time, sort_order)
-select format('t-%s-%s', day_key, slot_order), day_number, slot_label, 'main', slot_start, slot_end, slot_order
+select format('t-%s-%s', day_key, slot_order), day_number, slot_label, slot_group, slot_start, slot_end, slot_order
 from (values (0, 'sun'), (1, 'mon'), (2, 'tue'), (3, 'wed'), (4, 'thu'), (5, 'fri'), (6, 'sat')) as days(day_number, day_key)
 cross join (values
-  (1, 'בוקר', '08:00', '16:00')
-) as slots(slot_order, slot_label, slot_start, slot_end)
+  (1, 'בוקר', 'main', '08:00', '16:00'),
+  (2, 'מטבח בוקר', 'kitchen', '11:00', '16:00')
+) as slots(slot_order, slot_label, slot_group, slot_start, slot_end)
 where not exists (select 1 from public.shift_templates)
 on conflict (id) do nothing;
 

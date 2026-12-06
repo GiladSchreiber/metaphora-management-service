@@ -54,9 +54,9 @@ it('notifies listeners on sign-in and sign-out', async () => {
 it('seeds the default weekly slots once', async () => {
   const repo = new MockWorkforceRepository()
   const templates = await repo.listTemplates()
-  expect(templates).toHaveLength(7)
+  expect(templates).toHaveLength(14)
   await repo.deleteTemplate(templates[0].id)
-  expect(await repo.listTemplates()).toHaveLength(6)
+  expect(await repo.listTemplates()).toHaveLength(13)
 })
 
 it('repeats a monthly payment on the same day, clamped to short months', () => {

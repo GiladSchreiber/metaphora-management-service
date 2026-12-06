@@ -108,10 +108,11 @@ export type HolidayInput = Omit<HolidayPeriod, 'id'>
 // ---------------------------------------------------------------------------
 
 /** Which line of the published arrangement a slot belongs to. */
-export type SlotGroup = 'main' | 'support' | 'duty'
+export type SlotGroup = 'main' | 'kitchen' | 'support' | 'duty'
 
 export const SLOT_GROUP_LABELS: Record<SlotGroup, string> = {
   main: 'משמרת',
+  kitchen: 'מטבח',
   support: 'תגבור',
   duty: 'אחמ"ש',
 }

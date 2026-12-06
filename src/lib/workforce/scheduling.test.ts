@@ -80,6 +80,15 @@ describe('buildArrangementMessage', () => {
     slot({ id: 'e', dayOfWeek: 6, label: 'אחמ"ש ערב', group: 'duty', startTime: '15:00', sortOrder: 2 }),
   ]
 
+  it('puts kitchen slots on their own line with start and end times', () => {
+    const kitchen = [
+      slot({ id: 'm', dayOfWeek: 1, label: 'בוקר', startTime: '08:00', endTime: '16:00', sortOrder: 1 }),
+      slot({ id: 'k', dayOfWeek: 1, label: 'מטבח בוקר', group: 'kitchen', startTime: '11:00', endTime: '16:00', sortOrder: 2 }),
+    ]
+    expect(buildArrangementMessage('t', kitchen, [{ slotId: 'k', employeeName: 'שי', internshipNote: null }]))
+      .toBe(['*t*', '', 'שני:', '*בוקר*', 'מטבח: שי (11:00-16:00)'].join('\n'))
+  })
+
   it('lists names with start times, bolds missing slots, and adds support and duty lines', () => {
     const text = buildArrangementMessage('סידור 06.12.26', slots, [
       { slotId: 'a', employeeName: 'דנה', internshipNote: 'רון' },
