@@ -33,8 +33,8 @@ export function ExpenseFields({
           onChange={payer => set('payer', payer)}
           options={[
             ...(values.payer ? [] : [{ value: '', label: 'בחרו…' }]),
-            ...payers.map(partner => ({ value: partner.id, label: partner.name })),
             { value: COMPANY_PAYER, label: `${COMPANY_PAYER_LABEL} (חשבון החברה)` },
+            ...payers.map(partner => ({ value: partner.id, label: partner.name })),
           ]}
         />
       </Field>

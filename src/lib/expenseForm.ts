@@ -10,7 +10,7 @@ export const COMPANY_PAYER = 'company'
 export interface ExpenseFormValues {
   date: string
   topic: string
-  /** Partner id, COMPANY_PAYER, or '' when not chosen yet. */
+  /** Partner id, COMPANY_PAYER (the default), or '' when not chosen yet. */
   payer: string
   categoryId: string
   docType: DocType | ''
@@ -26,7 +26,7 @@ export function emptyForm(defaults: { payer?: string; categoryId?: string } = {}
   return {
     date: todayISO(),
     topic: '',
-    payer: defaults.payer ?? '',
+    payer: defaults.payer ?? COMPANY_PAYER,
     categoryId: defaults.categoryId ?? '',
     docType: '',
     supplierName: '',

@@ -54,7 +54,7 @@ export function ReceiptUploadPage() {
 
   const [step, setStep] = useState<Step>('capture')
   const [files, setFiles] = useState<PendingFile[]>([])
-  const [payer, setPayer] = useState('')
+  const [payer, setPayer] = useState(COMPANY_PAYER)
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [current, setCurrent] = useState(0)
   const [progress, setProgress] = useState(0)
@@ -261,9 +261,9 @@ export function ReceiptUploadPage() {
                   value={payer}
                   onChange={setPayer}
                   options={[
-                    { value: '', label: 'אבחר לכל מסמך' },
-                    ...payers.map(partner => ({ value: partner.id, label: partner.name })),
                     { value: COMPANY_PAYER, label: `${COMPANY_PAYER_LABEL} (חשבון החברה)` },
+                    ...payers.map(partner => ({ value: partner.id, label: partner.name })),
+                    { value: '', label: 'אבחר לכל מסמך' },
                   ]}
                 />
               </Field>

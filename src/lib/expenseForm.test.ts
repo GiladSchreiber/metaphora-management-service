@@ -40,7 +40,8 @@ describe('expense form', () => {
 
   it('asks for a payer, a category and an amount', () => {
     const base = { ...emptyForm(), topic: 'x', amount: '10', categoryId: 'c' }
-    expect(formToDraft(base)).toEqual({ error: 'יש לבחור מי שילם' })
+    expect(formToDraft(base)).toMatchObject({ draft: { payerId: null } })
+    expect(formToDraft({ ...base, payer: '' })).toEqual({ error: 'יש לבחור מי שילם' })
     expect(formToDraft({ ...base, payer: 'p', categoryId: '' })).toEqual({ error: 'יש לבחור קטגוריה' })
     expect(formToDraft({ ...base, payer: 'p', amount: '' })).toEqual({ error: 'יש להזין סכום גדול מאפס' })
   })

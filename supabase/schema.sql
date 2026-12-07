@@ -784,3 +784,6 @@ $$;
 
 revoke execute on function public.set_worker_password(uuid, text) from public, anon;
 grant execute on function public.set_worker_password(uuid, text) to authenticated;
+
+-- Ariel can pay expenses too, and shows in the totals by payer.
+update public.partners set is_payer = true where id = 'p-ariel';

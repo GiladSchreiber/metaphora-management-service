@@ -87,12 +87,14 @@ export function CashflowPage() {
     { key: COMPANY_PAYER, name: COMPANY_PAYER_LABEL },
   ]
     .map(item => ({
+      key: item.key,
       name: item.name,
       amount: filtered
         .filter(expense => payerToForm(expense.payerId) === item.key)
         .reduce((sum, expense) => sum + signedAmount(expense), 0),
     }))
-    .filter(item => item.amount !== 0)
+    // Every payer is listed, also at 0. With a payer filter, only that payer.
+    .filter(item => !payerFilter || item.key === payerFilter)
 
   const months: { key: string; items: Expense[] }[] = []
   for (const expense of filtered) {
@@ -226,8 +228,8 @@ export function CashflowPage() {
             onChange={setPayerFilter}
             options={[
               { value: '', label: 'כל המשלמים' },
-              ...payers.map(partner => ({ value: partner.id, label: partner.name })),
               { value: COMPANY_PAYER, label: COMPANY_PAYER_LABEL },
+              ...payers.map(partner => ({ value: partner.id, label: partner.name })),
             ]}
           />
           <Select
@@ -246,7 +248,7 @@ export function CashflowPage() {
 
       <section className="stat">
         <p className="stat-sum">{formatMoney(total)}</p>
-        {byPayer.length > 0 && (
+        {byPayer.length > 1 && (
           <p className="stat-split">{byPayer.map(item => `${item.name} ${formatMoney(item.amount)}`).join(' · ')}</p>
         )}
       </section>

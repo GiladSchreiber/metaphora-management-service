@@ -5,7 +5,7 @@ import type { AppData, Category, Partner, Task } from '../types'
 export const PARTNERS: Partner[] = [
   { id: 'p-gilad', name: 'גלעד', sortOrder: 0, isPayer: true },
   { id: 'p-noam', name: 'נועם', sortOrder: 1, isPayer: true },
-  { id: 'p-ariel', name: 'אריאל', sortOrder: 2, isPayer: false },
+  { id: 'p-ariel', name: 'אריאל', sortOrder: 2, isPayer: true },
 ]
 
 // Columns from the spreadsheet tab "מטאפורה". Empty columns are omitted.

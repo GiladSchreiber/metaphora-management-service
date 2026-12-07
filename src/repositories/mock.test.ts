@@ -177,7 +177,7 @@ it('upgrades a stored single receipt and keeps several files, the payer and the 
   saved = JSON.stringify(stored)
   const repo = new MockRepository()
   let data = await repo.load()
-  expect(data.partners.find(p => p.id === 'p-ariel')?.isPayer).toBe(false)
+  expect(data.partners.find(p => p.id === 'p-ariel')?.isPayer).toBe(true)
   expect(data.expenses[0]).toMatchObject({ receiptUrls: ['data:image/jpeg;base64,AA'], docType: null, sentAt: null })
 
   await repo.saveExpense({

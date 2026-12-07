@@ -39,7 +39,7 @@ function read(): AppData {
       detailsMode: taskDetailsMode({ ...task, subtasks: task.subtasks ?? [] }),
     }))
     parsed.contacts = parsed.contacts.map(contact => ({ ...contact, ...contactDetails(contact) }))
-    parsed.partners = parsed.partners.map(partner => ({ ...partner, isPayer: partner.isPayer ?? partner.id !== 'p-ariel' }))
+    parsed.partners = parsed.partners.map(partner => ({ ...partner, isPayer: partner.isPayer ?? true }))
     parsed.expenses = parsed.expenses.map(expense => upgradeExpense(expense))
     return parsed
   } catch {
