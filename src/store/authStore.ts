@@ -5,7 +5,7 @@ import type { Worker, WorkerRegistration } from '../lib/workforce/types'
 
 /**
  * loading      — checking the saved session
- * signedOut    — show the email sign-in
+ * signedOut    — show the sign-in
  * needsProfile — signed in, has not filled their details yet
  * pending      — waiting for an admin to approve
  * inactive     — removed from the team
@@ -19,9 +19,8 @@ interface AuthState {
   worker: Worker | null
   error: string
   init: () => () => void
-  sendCode: (email: string) => Promise<void>
-  verifyCode: (email: string, code: string) => Promise<void>
-  signInWithPassword: (email: string, password: string) => Promise<void>
+  signIn: (email: string, password: string) => Promise<void>
+  signUp: (email: string, password: string) => Promise<void>
   register: (input: WorkerRegistration) => Promise<void>
   refreshWorker: () => Promise<void>
   signOut: () => Promise<void>
@@ -72,17 +71,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
       return unsubscribe
     },
 
-    sendCode: async email => {
-      await auth.sendCode(email)
-    },
-
-    verifyCode: async (email, code) => {
-      await auth.verifyCode(email, code)
+    signIn: async (email, password) => {
+      await auth.signIn(email, password)
       await load(await auth.currentEmail())
     },
 
-    signInWithPassword: async (email, password) => {
-      await auth.signInWithPassword(email, password)
+    signUp: async (email, password) => {
+      await auth.signUp(email, password)
       await load(await auth.currentEmail())
     },
 

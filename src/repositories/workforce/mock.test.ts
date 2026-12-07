@@ -14,15 +14,15 @@ beforeEach(() => {
 
 const details = { name: 'נועם כהן', idNumber: '', phone: '', bankNumber: '', bankBranch: '', bankAccount: '' }
 
-it('rejects a code that is not 6 digits', async () => {
-  await expect(new MockAuthGateway().verifyCode('a@b.co', '12')).rejects.toThrow()
+it('rejects a short password on sign-up', async () => {
+  await expect(new MockAuthGateway().signUp('a@b.co', '12')).rejects.toThrow()
 })
 
 it('makes the first worker an active admin and later sign-ups pending', async () => {
   const auth = new MockAuthGateway()
   const repo = new MockWorkforceRepository()
 
-  await auth.verifyCode('First@Example.com', '123456')
+  await auth.signIn('First@Example.com', 'secret1')
   expect(await auth.currentEmail()).toBe('first@example.com')
   expect(await repo.getMyWorker()).toBeNull()
   const first = await repo.registerWorker(details)
@@ -30,7 +30,7 @@ it('makes the first worker an active admin and later sign-ups pending', async ()
   expect(first.roles).toContain('admin')
   expect(first.email).toBe('first@example.com')
 
-  await auth.verifyCode('second@example.com', '654321')
+  await auth.signIn('second@example.com', 'secret1')
   const second = await repo.registerWorker({ ...details, name: 'אריאל' })
   expect(second.status).toBe('pending')
   expect(second.roles).toEqual(['employee'])
@@ -44,10 +44,10 @@ it('notifies listeners on sign-in and sign-out', async () => {
   const auth = new MockAuthGateway()
   const seen: (string | null)[] = []
   const stop = auth.onChange(email => seen.push(email))
-  await auth.verifyCode('a@b.co', '000000')
+  await auth.signIn('a@b.co', 'secret1')
   await auth.signOut()
   stop()
-  await auth.verifyCode('c@d.co', '000000')
+  await auth.signIn('c@d.co', 'secret1')
   expect(seen).toEqual(['a@b.co', null])
 })
 

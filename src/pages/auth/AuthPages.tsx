@@ -24,86 +24,47 @@ function SignOutLink() {
 }
 
 export function LoginPage() {
-  const sendCode = useAuthStore(state => state.sendCode)
-  const verifyCode = useAuthStore(state => state.verifyCode)
-  const signInWithPassword = useAuthStore(state => state.signInWithPassword)
+  const signIn = useAuthStore(state => state.signIn)
+  const signUp = useAuthStore(state => state.signUp)
   const storeError = useAuthStore(state => state.error)
+  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
-  const [withPassword, setWithPassword] = useState(false)
-  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const signingUp = mode === 'signUp'
 
-  async function submitEmail(event: { preventDefault(): void }) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
     const value = email.trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setError('המייל לא נראה תקין'); return }
+    if (signingUp && password.length < 6) { setError('הסיסמה צריכה להיות לפחות 6 תווים'); return }
+    if (signingUp && password !== confirm) { setError('הסיסמאות לא זהות'); return }
     setBusy(true)
     setError('')
     try {
-      if (withPassword) {
-        await signInWithPassword(value, password)
-        return
-      }
-      await sendCode(value)
-      setStep('code')
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function submitCode(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await verifyCode(email, code)
+      await (signingUp ? signUp(value, password) : signIn(value, password))
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
     }
   }
 
-  if (step === 'code') {
-    return (
-      <AuthCard
-        title="בדקו את המייל"
-        lede={auth.sendsEmail
-          ? <>שלחנו ל-<span className="ltr">{email.trim()}</span> קישור כניסה וקוד. לחצו על הקישור, או הקלידו כאן את הקוד.</>
-          : 'מצב מקומי: אין מייל. כל קוד של 6 ספרות מכניס.'}
-      >
-        <form onSubmit={submitCode}>
-          <Field label="קוד מהמייל">
-            <span className="auth-code">
-              <input
-                value={code}
-                onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                required
-              />
-            </span>
-          </Field>
-          {error && <p className="error">{error}</p>}
-          <button type="submit" className="btn btn-primary btn-wide" disabled={busy || code.length !== 6}>כניסה</button>
-        </form>
-        <div className="auth-links">
-          <button type="button" className="link-btn" onClick={() => { setStep('email'); setCode(''); setError('') }}>מייל אחר</button>
-          <button type="button" className="link-btn" onClick={event => void submitEmail(event)} disabled={busy}>שליחה מחדש</button>
-        </div>
-      </AuthCard>
-    )
+  function switchMode() {
+    setMode(signingUp ? 'signIn' : 'signUp')
+    setPassword('')
+    setConfirm('')
+    setError('')
   }
 
   return (
-    <AuthCard title="כניסה" lede={withPassword ? 'כניסה לחשבון עם סיסמה.' : 'נשלח אליכם קוד כניסה במייל. אין צורך בסיסמה.'}>
-      {!auth.sendsEmail && <p className="local-note">מצב מקומי: הנתונים נשמרים בדפדפן הזה בלבד. העובד הראשון שנרשם הופך למנהל.</p>}
-      <form onSubmit={submitEmail}>
+    <AuthCard
+      title={signingUp ? 'הרשמה' : 'כניסה'}
+      lede={signingUp ? 'בחרו מייל וסיסמה. אחרי ההרשמה תמלאו את הפרטים, ומנהל יאשר אתכם.' : undefined}
+    >
+      {auth.isLocal && <p className="local-note">מצב מקומי: הנתונים נשמרים בדפדפן הזה בלבד. העובד הראשון שנרשם הופך למנהל.</p>}
+      <form onSubmit={submit}>
         <Field label="מייל">
           <input
             type="email"
@@ -115,26 +76,36 @@ export function LoginPage() {
             required
           />
         </Field>
-        {withPassword && (
-          <Field label="סיסמה">
+        <Field label="סיסמה">
+          <input
+            type="password"
+            className="ltr"
+            value={password}
+            onChange={event => setPassword(event.target.value)}
+            autoComplete={signingUp ? 'new-password' : 'current-password'}
+            required
+          />
+        </Field>
+        {signingUp && (
+          <Field label="סיסמה שוב">
             <input
               type="password"
               className="ltr"
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              autoComplete="current-password"
+              value={confirm}
+              onChange={event => setConfirm(event.target.value)}
+              autoComplete="new-password"
               required
             />
           </Field>
         )}
         {(error || storeError) && <p className="error">{error || storeError}</p>}
         <button type="submit" className="btn btn-primary btn-wide" disabled={busy}>
-          {withPassword ? 'כניסה' : 'שליחת קוד'}
+          {signingUp ? 'הרשמה' : 'כניסה'}
         </button>
       </form>
       <div className="auth-links">
-        <button type="button" className="link-btn" onClick={() => { setWithPassword(on => !on); setPassword(''); setError('') }}>
-          {withPassword ? 'כניסה עם קוד במייל' : 'כניסה עם סיסמה'}
+        <button type="button" className="link-btn" onClick={switchMode}>
+          {signingUp ? 'כבר יש לי חשבון' : 'עובד חדש? הרשמה'}
         </button>
       </div>
     </AuthCard>

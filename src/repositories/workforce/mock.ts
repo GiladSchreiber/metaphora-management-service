@@ -92,7 +92,7 @@ function shiftFields<T extends Partial<ShiftInput>>(input: T): Omit<T, 'repeatMo
 }
 
 export class MockAuthGateway implements AuthGateway {
-  readonly sendsEmail = false
+  readonly isLocal = true
   private listeners = new Set<(email: string | null) => void>()
 
   async currentEmail(): Promise<string | null> {
@@ -104,20 +104,15 @@ export class MockAuthGateway implements AuthGateway {
     return () => this.listeners.delete(listener)
   }
 
-  async sendCode(email: string): Promise<void> {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error('המייל לא נראה תקין')
-  }
-
-  async verifyCode(email: string, code: string): Promise<void> {
-    if (!/^\d{6}$/.test(code.trim())) throw new Error('הקוד צריך להיות 6 ספרות')
-    localStorage.setItem(SESSION_KEY, normalizeEmail(email))
-    this.listeners.forEach(listener => listener(normalizeEmail(email)))
-  }
-
-  async signInWithPassword(email: string, password: string): Promise<void> {
+  async signIn(email: string, password: string): Promise<void> {
     if (!password) throw new Error('יש להזין סיסמה')
     localStorage.setItem(SESSION_KEY, normalizeEmail(email))
     this.listeners.forEach(listener => listener(normalizeEmail(email)))
+  }
+
+  async signUp(email: string, password: string): Promise<void> {
+    if (password.length < 6) throw new Error('הסיסמה צריכה להיות לפחות 6 תווים')
+    await this.signIn(email, password)
   }
 
   async signOut(): Promise<void> {

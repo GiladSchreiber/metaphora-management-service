@@ -14,18 +14,17 @@ import type {
   WorkerRegistration,
 } from '../../lib/workforce/types'
 
-/** Sign in with a one-time code or link sent by email. */
+/** Sign in with an email and password. */
 export interface AuthGateway {
-  /** True when sign-in goes through a real email service. */
-  readonly sendsEmail: boolean
+  /** True when everything is stored in this browser only. */
+  readonly isLocal: boolean
   /** The signed-in email, or null. */
   currentEmail(): Promise<string | null>
-  /** Called when the user signs in or out, including from an email link. */
+  /** Called when the user signs in or out. */
   onChange(listener: (email: string | null) => void): () => void
-  sendCode(email: string): Promise<void>
-  verifyCode(email: string, code: string): Promise<void>
-  /** For shared accounts that were given a password. */
-  signInWithPassword(email: string, password: string): Promise<void>
+  signIn(email: string, password: string): Promise<void>
+  /** Create an account and sign in to it. */
+  signUp(email: string, password: string): Promise<void>
   signOut(): Promise<void>
 }
 

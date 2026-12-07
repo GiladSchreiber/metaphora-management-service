@@ -40,7 +40,7 @@ const num = (value: unknown): number | undefined => (value == null ? undefined :
 // ---------------------------------------------------------------------------
 
 export class SupabaseAuthGateway implements AuthGateway {
-  readonly sendsEmail = true
+  readonly isLocal = false
   private readonly supabase: SupabaseClient
 
   constructor(supabase: SupabaseClient) {
@@ -59,31 +59,22 @@ export class SupabaseAuthGateway implements AuthGateway {
     return () => data.subscription.unsubscribe()
   }
 
-  async sendCode(email: string): Promise<void> {
-    const { error } = await this.supabase.auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
-    })
-    if (error) {
-      if (error.status === 429 || /rate limit/i.test(error.message)) {
-        throw new Error('נשלחו יותר מדי מיילים. נסו שוב בעוד כמה דקות.')
-      }
-      throw new Error(error.message)
-    }
-  }
-
-  async verifyCode(email: string, code: string): Promise<void> {
-    const { error } = await this.supabase.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code.trim(),
-      type: 'email',
-    })
-    if (error) throw new Error('הקוד שגוי או שפג תוקפו. בקשו קוד חדש.')
-  }
-
-  async signInWithPassword(email: string, password: string): Promise<void> {
+  async signIn(email: string, password: string): Promise<void> {
     const { error } = await this.supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
     if (error) throw new Error('המייל או הסיסמה שגויים')
+  }
+
+  async signUp(email: string, password: string): Promise<void> {
+    const { data, error } = await this.supabase.auth.signUp({ email: email.trim().toLowerCase(), password })
+    if (error) {
+      if (/already registered|already exists/i.test(error.message)) throw new Error('המייל הזה כבר רשום. היכנסו עם הסיסמה שלו.')
+      if (/password/i.test(error.message)) throw new Error('הסיסמה צריכה להיות לפחות 6 תווים')
+      throw new Error(error.message)
+    }
+    // An existing email comes back as a user without identities.
+    if (data.user && data.user.identities?.length === 0) throw new Error('המייל הזה כבר רשום. היכנסו עם הסיסמה שלו.')
+    // With email confirmation on, Supabase does not sign the new user in.
+    if (!data.session) throw new Error('ההרשמה דורשת אישור במייל. יש לכבות את Confirm email ב-Supabase.')
   }
 
   async signOut(): Promise<void> {
