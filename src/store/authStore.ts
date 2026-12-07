@@ -19,8 +19,9 @@ interface AuthState {
   worker: Worker | null
   error: string
   init: () => () => void
+  /** Resolves 'needsPassword' when the account must also give its password. */
+  signInWithEmail: (email: string) => Promise<'signedIn' | 'needsPassword'>
   signIn: (email: string, password: string) => Promise<void>
-  signUp: (email: string, password: string) => Promise<void>
   register: (input: WorkerRegistration) => Promise<void>
   refreshWorker: () => Promise<void>
   signOut: () => Promise<void>
@@ -71,13 +72,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
       return unsubscribe
     },
 
-    signIn: async (email, password) => {
-      await auth.signIn(email, password)
-      await load(await auth.currentEmail())
+    signInWithEmail: async email => {
+      const result = await auth.signInWithEmail(email)
+      if (result === 'signedIn') await load(await auth.currentEmail())
+      return result
     },
 
-    signUp: async (email, password) => {
-      await auth.signUp(email, password)
+    signIn: async (email, password) => {
+      await auth.signIn(email, password)
       await load(await auth.currentEmail())
     },
 

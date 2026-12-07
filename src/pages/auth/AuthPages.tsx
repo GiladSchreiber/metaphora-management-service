@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Field } from '../../components/ui'
+import { Field, Modal } from '../../components/ui'
 import { errorMessage } from '../../lib/format'
 import { auth } from '../../repositories/workforce'
 import { useAuthStore } from '../../store/authStore'
@@ -24,47 +24,55 @@ function SignOutLink() {
 }
 
 export function LoginPage() {
+  const signInWithEmail = useAuthStore(state => state.signInWithEmail)
   const signIn = useAuthStore(state => state.signIn)
-  const signUp = useAuthStore(state => state.signUp)
   const storeError = useAuthStore(state => state.error)
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
+  const [askPassword, setAskPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const signingUp = mode === 'signUp'
+  const [passwordError, setPasswordError] = useState('')
 
-  async function submit(event: FormEvent) {
+  async function submitEmail(event: FormEvent) {
     event.preventDefault()
     const value = email.trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setError('המייל לא נראה תקין'); return }
-    if (signingUp && password.length < 6) { setError('הסיסמה צריכה להיות לפחות 6 תווים'); return }
-    if (signingUp && password !== confirm) { setError('הסיסמאות לא זהות'); return }
     setBusy(true)
     setError('')
     try {
-      await (signingUp ? signUp(value, password) : signIn(value, password))
+      if (await signInWithEmail(value) === 'needsPassword') {
+        setAskPassword(true)
+        setBusy(false)
+      }
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
     }
   }
 
-  function switchMode() {
-    setMode(signingUp ? 'signIn' : 'signUp')
+  async function submitPassword(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setPasswordError('')
+    try {
+      await signIn(email, password)
+    } catch (err) {
+      setPasswordError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  function closePassword() {
+    setAskPassword(false)
     setPassword('')
-    setConfirm('')
-    setError('')
+    setPasswordError('')
   }
 
   return (
-    <AuthCard
-      title={signingUp ? 'הרשמה' : 'כניסה'}
-      lede={signingUp ? 'בחרו מייל וסיסמה. אחרי ההרשמה תמלאו את הפרטים, ומנהל יאשר אתכם.' : undefined}
-    >
+    <AuthCard title="כניסה" lede="הזינו את המייל שלכם. עובד חדש? הזינו מייל ותמלאו את הפרטים.">
       {auth.isLocal && <p className="local-note">מצב מקומי: הנתונים נשמרים בדפדפן הזה בלבד. העובד הראשון שנרשם הופך למנהל.</p>}
-      <form onSubmit={submit}>
+      <form onSubmit={submitEmail}>
         <Field label="מייל">
           <input
             type="email"
@@ -76,38 +84,29 @@ export function LoginPage() {
             required
           />
         </Field>
-        <Field label="סיסמה">
-          <input
-            type="password"
-            className="ltr"
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            autoComplete={signingUp ? 'new-password' : 'current-password'}
-            required
-          />
-        </Field>
-        {signingUp && (
-          <Field label="סיסמה שוב">
-            <input
-              type="password"
-              className="ltr"
-              value={confirm}
-              onChange={event => setConfirm(event.target.value)}
-              autoComplete="new-password"
-              required
-            />
-          </Field>
-        )}
         {(error || storeError) && <p className="error">{error || storeError}</p>}
-        <button type="submit" className="btn btn-primary btn-wide" disabled={busy}>
-          {signingUp ? 'הרשמה' : 'כניסה'}
-        </button>
+        <button type="submit" className="btn btn-primary btn-wide" disabled={busy}>כניסה</button>
       </form>
-      <div className="auth-links">
-        <button type="button" className="link-btn" onClick={switchMode}>
-          {signingUp ? 'כבר יש לי חשבון' : 'עובד חדש? הרשמה'}
-        </button>
-      </div>
+
+      {askPassword && (
+        <Modal title="כניסת מנהל" onClose={closePassword}>
+          <form onSubmit={submitPassword}>
+            <Field label="סיסמה">
+              <input
+                type="password"
+                className="ltr"
+                value={password}
+                onChange={event => setPassword(event.target.value)}
+                autoComplete="current-password"
+                autoFocus
+                required
+              />
+            </Field>
+            {passwordError && <p className="error">{passwordError}</p>}
+            <button type="submit" className="btn btn-primary btn-wide" disabled={busy}>כניסה</button>
+          </form>
+        </Modal>
+      )}
     </AuthCard>
   )
 }

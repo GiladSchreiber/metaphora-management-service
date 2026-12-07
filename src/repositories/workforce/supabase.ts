@@ -39,6 +39,15 @@ const num = (value: unknown): number | undefined => (value == null ? undefined :
 // Auth
 // ---------------------------------------------------------------------------
 
+/**
+ * The fixed password of accounts that sign in with the email alone.
+ * It is not a secret: knowing the email is enough, as in the Baroque site.
+ * set_worker_password in the database builds the same value.
+ */
+function emailOnlyPassword(email: string): string {
+  return `metaphora-worker:${email}`
+}
+
 export class SupabaseAuthGateway implements AuthGateway {
   readonly isLocal = false
   private readonly supabase: SupabaseClient
@@ -59,22 +68,28 @@ export class SupabaseAuthGateway implements AuthGateway {
     return () => data.subscription.unsubscribe()
   }
 
-  async signIn(email: string, password: string): Promise<void> {
-    const { error } = await this.supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
-    if (error) throw new Error('המייל או הסיסמה שגויים')
+  async signInWithEmail(email: string): Promise<'signedIn' | 'needsPassword'> {
+    const address = email.trim().toLowerCase()
+    const password = emailOnlyPassword(address)
+    const signIn = await this.supabase.auth.signInWithPassword({ email: address, password })
+    if (!signIn.error) return 'signedIn'
+    if (signIn.error.status !== 400) throw new Error(signIn.error.message)
+
+    // No account with the email-only password: either a new worker, or an account with its own password.
+    const signUp = await this.supabase.auth.signUp({ email: address, password })
+    if (signUp.error) {
+      if (/already registered|already exists/i.test(signUp.error.message)) return 'needsPassword'
+      throw new Error(signUp.error.message)
+    }
+    // With email confirmation on, an existing email comes back without identities.
+    if (signUp.data.user?.identities?.length === 0) return 'needsPassword'
+    if (!signUp.data.session) throw new Error('ההרשמה דורשת אישור במייל. יש לכבות את Confirm email ב-Supabase.')
+    return 'signedIn'
   }
 
-  async signUp(email: string, password: string): Promise<void> {
-    const { data, error } = await this.supabase.auth.signUp({ email: email.trim().toLowerCase(), password })
-    if (error) {
-      if (/already registered|already exists/i.test(error.message)) throw new Error('המייל הזה כבר רשום. היכנסו עם הסיסמה שלו.')
-      if (/password/i.test(error.message)) throw new Error('הסיסמה צריכה להיות לפחות 6 תווים')
-      throw new Error(error.message)
-    }
-    // An existing email comes back as a user without identities.
-    if (data.user && data.user.identities?.length === 0) throw new Error('המייל הזה כבר רשום. היכנסו עם הסיסמה שלו.')
-    // With email confirmation on, Supabase does not sign the new user in.
-    if (!data.session) throw new Error('ההרשמה דורשת אישור במייל. יש לכבות את Confirm email ב-Supabase.')
+  async signIn(email: string, password: string): Promise<void> {
+    const { error } = await this.supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+    if (error) throw new Error('סיסמה שגויה')
   }
 
   async signOut(): Promise<void> {
@@ -102,6 +117,7 @@ interface WorkerRow {
   bank_branch?: string
   bank_account?: string
   created_at?: string
+  has_password?: boolean
 }
 
 function toWorker(row: WorkerRow): Worker {
@@ -120,6 +136,7 @@ function toWorker(row: WorkerRow): Worker {
     bankBranch: row.bank_branch ?? '',
     bankAccount: row.bank_account ?? '',
     createdAt: row.created_at ?? '',
+    hasPassword: row.has_password ?? false,
   }
 }
 
@@ -353,6 +370,11 @@ export class SupabaseWorkforceRepository implements WorkforceRepository {
     const { data, error } = await this.supabase.from('workers').update(workerPatchRow(patch)).eq('id', id).select().single()
     check(error)
     return toWorker(data as WorkerRow)
+  }
+
+  async setWorkerPassword(id: string, password: string | null): Promise<void> {
+    const { error } = await this.supabase.rpc('set_worker_password', { p_worker_id: id, p_password: password })
+    check(error)
   }
 
   async listShifts(): Promise<Shift[]> {

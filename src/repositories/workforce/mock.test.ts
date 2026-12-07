@@ -14,15 +14,34 @@ beforeEach(() => {
 
 const details = { name: 'נועם כהן', idNumber: '', phone: '', bankNumber: '', bankBranch: '', bankAccount: '' }
 
-it('rejects a short password on sign-up', async () => {
-  await expect(new MockAuthGateway().signUp('a@b.co', '12')).rejects.toThrow()
+it('rejects an email that is not valid', async () => {
+  await expect(new MockAuthGateway().signInWithEmail('not-an-email')).rejects.toThrow()
+})
+
+it('asks for the password only once a worker has one', async () => {
+  const auth = new MockAuthGateway()
+  const repo = new MockWorkforceRepository()
+  expect(await auth.signInWithEmail('boss@example.com')).toBe('signedIn')
+  const boss = await repo.registerWorker(details)
+  await repo.setWorkerPassword(boss.id, 'secret1')
+  await auth.signOut()
+
+  expect(await auth.signInWithEmail('boss@example.com')).toBe('needsPassword')
+  expect(await auth.currentEmail()).toBeNull()
+  await expect(auth.signIn('boss@example.com', 'wrong')).rejects.toThrow('סיסמה שגויה')
+  await auth.signIn('boss@example.com', 'secret1')
+  expect((await repo.getMyWorker())?.hasPassword).toBe(true)
+
+  await repo.setWorkerPassword(boss.id, null)
+  await auth.signOut()
+  expect(await auth.signInWithEmail('boss@example.com')).toBe('signedIn')
 })
 
 it('makes the first worker an active admin and later sign-ups pending', async () => {
   const auth = new MockAuthGateway()
   const repo = new MockWorkforceRepository()
 
-  await auth.signIn('First@Example.com', 'secret1')
+  await auth.signInWithEmail('First@Example.com')
   expect(await auth.currentEmail()).toBe('first@example.com')
   expect(await repo.getMyWorker()).toBeNull()
   const first = await repo.registerWorker(details)
@@ -30,7 +49,7 @@ it('makes the first worker an active admin and later sign-ups pending', async ()
   expect(first.roles).toContain('admin')
   expect(first.email).toBe('first@example.com')
 
-  await auth.signIn('second@example.com', 'secret1')
+  await auth.signInWithEmail('second@example.com')
   const second = await repo.registerWorker({ ...details, name: 'אריאל' })
   expect(second.status).toBe('pending')
   expect(second.roles).toEqual(['employee'])
@@ -44,10 +63,10 @@ it('notifies listeners on sign-in and sign-out', async () => {
   const auth = new MockAuthGateway()
   const seen: (string | null)[] = []
   const stop = auth.onChange(email => seen.push(email))
-  await auth.signIn('a@b.co', 'secret1')
+  await auth.signInWithEmail('a@b.co')
   await auth.signOut()
   stop()
-  await auth.signIn('c@d.co', 'secret1')
+  await auth.signInWithEmail('c@d.co')
   expect(seen).toEqual(['a@b.co', null])
 })
 

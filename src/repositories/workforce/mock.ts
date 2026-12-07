@@ -20,15 +20,17 @@ import type { AuthGateway, WorkforceRepository } from './types'
 
 /**
  * Browser-only data for local development without Supabase.
- * There is no email: any 6-digit code signs in.
- * The first worker who signs up becomes an active admin.
+ * The email alone signs in. Accounts given a password need it.
+ * The first worker who signs up becomes an active admin (and can use admin pages without a password).
  */
 
 const DATA_KEY = 'metaphora.workforce.v1'
 const SESSION_KEY = 'metaphora.session.v1'
 
+type StoredWorker = Worker & { authEmail: string; password?: string }
+
 interface Store {
-  workers: (Worker & { authEmail: string })[]
+  workers: StoredWorker[]
   shifts: Shift[]
   shabbat: ShabbatSetting[]
   holidays: HolidayPeriod[]
@@ -78,10 +80,11 @@ function sessionEmail(): string | null {
   return localStorage.getItem(SESSION_KEY)
 }
 
-function strip(stored: Worker & { authEmail: string }): Worker {
-  const worker: Worker & { authEmail?: string } = { ...stored }
+function strip(stored: StoredWorker): Worker {
+  const worker: Partial<StoredWorker> = { ...stored }
   delete worker.authEmail
-  return worker
+  delete worker.password
+  return { ...worker, hasPassword: Boolean(stored.password) } as Worker
 }
 
 /** Drop the form-only flag before saving. */
@@ -104,15 +107,23 @@ export class MockAuthGateway implements AuthGateway {
     return () => this.listeners.delete(listener)
   }
 
-  async signIn(email: string, password: string): Promise<void> {
-    if (!password) throw new Error('יש להזין סיסמה')
-    localStorage.setItem(SESSION_KEY, normalizeEmail(email))
-    this.listeners.forEach(listener => listener(normalizeEmail(email)))
+  async signInWithEmail(email: string): Promise<'signedIn' | 'needsPassword'> {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error('המייל לא נראה תקין')
+    const worker = read().workers.find(item => item.authEmail === normalizeEmail(email))
+    if (worker?.password) return 'needsPassword'
+    this.start(email)
+    return 'signedIn'
   }
 
-  async signUp(email: string, password: string): Promise<void> {
-    if (password.length < 6) throw new Error('הסיסמה צריכה להיות לפחות 6 תווים')
-    await this.signIn(email, password)
+  async signIn(email: string, password: string): Promise<void> {
+    const worker = read().workers.find(item => item.authEmail === normalizeEmail(email))
+    if (!worker?.password || worker.password !== password) throw new Error('סיסמה שגויה')
+    this.start(email)
+  }
+
+  private start(email: string) {
+    localStorage.setItem(SESSION_KEY, normalizeEmail(email))
+    this.listeners.forEach(listener => listener(normalizeEmail(email)))
   }
 
   async signOut(): Promise<void> {
@@ -172,6 +183,16 @@ export class MockWorkforceRepository implements WorkforceRepository {
     store.workers[index] = { ...store.workers[index], ...patch }
     write(store)
     return strip(store.workers[index])
+  }
+
+  async setWorkerPassword(workerId: string, password: string | null): Promise<void> {
+    const store = read()
+    const worker = store.workers.find(item => item.id === workerId)
+    if (!worker) throw new Error('העובד לא נמצא')
+    if (password !== null && password.length < 6) throw new Error('הסיסמה צריכה להיות לפחות 6 תווים')
+    if (password === null) delete worker.password
+    else worker.password = password
+    write(store)
   }
 
   async listShifts(): Promise<Shift[]> {

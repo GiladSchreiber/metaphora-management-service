@@ -36,6 +36,8 @@ export interface Worker {
   bankBranch: string
   bankAccount: string
   createdAt: string
+  /** Signs in with a password, not the email alone. Admin access needs one. */
+  hasPassword?: boolean
 }
 
 /** Personal details a worker gives when signing up. */
@@ -48,7 +50,7 @@ export interface WorkerRegistration {
   bankAccount: string
 }
 
-export type WorkerPatch = Partial<Omit<Worker, 'id' | 'email' | 'createdAt'>>
+export type WorkerPatch = Partial<Omit<Worker, 'id' | 'email' | 'createdAt' | 'hasPassword'>>
 
 export type ShiftType =
   | 'morning' | 'afternoon' | 'evening'

@@ -26,6 +26,8 @@ interface WorkerForm {
   bankNumber: string
   bankBranch: string
   bankAccount: string
+  /** Empty keeps the current password. */
+  password: string
 }
 
 function formFor(worker: Worker): WorkerForm {
@@ -40,6 +42,7 @@ function formFor(worker: Worker): WorkerForm {
     bankNumber: worker.bankNumber,
     bankBranch: worker.bankBranch,
     bankAccount: worker.bankAccount,
+    password: '',
   }
 }
 
@@ -54,6 +57,7 @@ export function WorkerPage() {
   const me = useMe()
   const worker = useWorkforceStore(state => state.workers.find(item => item.id === id))
   const updateWorker = useWorkforceStore(state => state.updateWorker)
+  const setWorkerPassword = useWorkforceStore(state => state.setWorkerPassword)
   // A pending worker opens straight into the form, so the admin can set positions and wage before approving.
   const [form, setForm] = useState<WorkerForm | null>(() => worker?.status === 'pending' ? formFor(worker) : null)
   const [busy, setBusy] = useState(false)
@@ -105,6 +109,8 @@ export function WorkerPage() {
     const prevWage = current.prevWage.trim() === '' ? null : Number(current.prevWage)
     if (prevWage != null && (!Number.isFinite(prevWage) || prevWage < 0)) throw new Error('השכר הקודם לא תקין')
     if ((prevWage == null) !== !current.wageFrom) throw new Error('יש למלא גם תאריך וגם שכר קודם, או להשאיר את שניהם ריקים')
+    if (current.roles.includes('admin') && !worker!.hasPassword && !current.password) throw new Error('למנהל צריך סיסמה')
+    if (current.password && current.password.length < 6) throw new Error('הסיסמה צריכה להיות לפחות 6 תווים')
     return {
       name: current.name.trim(),
       roles: ROLE_ORDER.filter(role => current.roles.includes(role)),
@@ -136,7 +142,12 @@ export function WorkerPage() {
     if (!form) return
     void run(async () => {
       const patch = patchFrom(form)
+      const admin = patch.roles!.includes('admin')
+      // Set the password first, so admin access never exists without one.
+      if (admin && form.password) await setWorkerPassword(worker!.id, form.password)
       await updateWorker(worker!.id, status ? { ...patch, status } : patch)
+      // Without the admin position, they go back to signing in with the email alone.
+      if (!admin && worker!.hasPassword) await setWorkerPassword(worker!.id, null)
       if (worker!.status !== 'pending' || status) setForm(null)
     })
   }
@@ -175,6 +186,22 @@ export function WorkerPage() {
               ))}
             </div>
           </fieldset>
+          {form.roles.includes('admin') && (
+            <>
+              <Field label={worker.hasPassword ? 'סיסמה חדשה' : 'סיסמת מנהל'}>
+                <input
+                  type="password"
+                  className="ltr"
+                  value={form.password}
+                  onChange={edit('password')}
+                  autoComplete="new-password"
+                  placeholder={worker.hasPassword ? 'ריק = בלי שינוי' : ''}
+                  required={!worker.hasPassword}
+                />
+              </Field>
+              <p className="field-hint">מנהל נכנס עם המייל ועם הסיסמה הזו. שאר העובדים נכנסים עם המייל בלבד.</p>
+            </>
+          )}
           <Field label="שכר לשעה (₪)">
             <input type="number" inputMode="decimal" min={0} step="0.01" value={form.hourlyWage} onChange={edit('hourlyWage')} required />
           </Field>

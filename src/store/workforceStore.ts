@@ -27,6 +27,8 @@ interface WorkforceState {
   load: (full: boolean) => Promise<void>
   refreshShifts: () => Promise<void>
   updateWorker: (id: string, patch: WorkerPatch) => Promise<void>
+  /** Null clears it, so the worker signs in with the email alone. */
+  setWorkerPassword: (id: string, password: string | null) => Promise<void>
   /** A fixed monthly amount with repeatMonthly is added for 12 months. */
   addShift: (input: ShiftInput) => Promise<void>
   updateShift: (id: string, input: Partial<ShiftInput>) => Promise<void>
@@ -93,6 +95,11 @@ export const useWorkforceStore = create<WorkforceState>((set, get) => ({
   updateWorker: async (id, patch) => {
     const updated = await workforceRepo.updateWorker(id, patch)
     set(state => ({ workers: state.workers.map(worker => worker.id === id ? updated : worker) }))
+  },
+
+  setWorkerPassword: async (id, password) => {
+    await workforceRepo.setWorkerPassword(id, password)
+    set(state => ({ workers: state.workers.map(worker => worker.id === id ? { ...worker, hasPassword: password !== null } : worker) }))
   },
 
   addShift: async input => {

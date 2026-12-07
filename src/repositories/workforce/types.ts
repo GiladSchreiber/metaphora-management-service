@@ -14,7 +14,10 @@ import type {
   WorkerRegistration,
 } from '../../lib/workforce/types'
 
-/** Sign in with an email and password. */
+/**
+ * Workers sign in with their email only. Accounts with a password (admins) also give it.
+ * A new email gets an account on its first sign-in.
+ */
 export interface AuthGateway {
   /** True when everything is stored in this browser only. */
   readonly isLocal: boolean
@@ -22,9 +25,9 @@ export interface AuthGateway {
   currentEmail(): Promise<string | null>
   /** Called when the user signs in or out. */
   onChange(listener: (email: string | null) => void): () => void
+  /** Sign in with the email alone, or report that this account needs its password. */
+  signInWithEmail(email: string): Promise<'signedIn' | 'needsPassword'>
   signIn(email: string, password: string): Promise<void>
-  /** Create an account and sign in to it. */
-  signUp(email: string, password: string): Promise<void>
   signOut(): Promise<void>
 }
 
@@ -38,6 +41,8 @@ export interface WorkforceRepository {
    */
   listWorkers(full: boolean): Promise<Worker[]>
   updateWorker(id: string, patch: WorkerPatch): Promise<Worker>
+  /** Admins only. Null clears it, so the worker signs in with the email alone. */
+  setWorkerPassword(id: string, password: string | null): Promise<void>
 
   listShifts(): Promise<Shift[]>
   createShift(input: ShiftInput): Promise<Shift>
