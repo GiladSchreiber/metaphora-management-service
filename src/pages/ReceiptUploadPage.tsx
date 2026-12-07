@@ -91,7 +91,8 @@ export function ReceiptUploadPage() {
   }
 
   function baseForm(): ExpenseFormValues {
-    return emptyForm({ payer })
+    // Category is not asked. New documents get the first one, a known supplier its last one.
+    return emptyForm({ payer, categoryId: data.categories[0]?.id })
   }
 
   function draftFor(pages: PendingFile[], ex: ExtractionResult | null, failReason: string): Draft {

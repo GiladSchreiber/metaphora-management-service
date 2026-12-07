@@ -3,7 +3,6 @@ import { COMPANY_PAYER, type ExpenseFormValues } from '../lib/expenseForm'
 import { CHOOSABLE_DOC_TYPES, COMPANY_PAYER_LABEL, DOC_TYPE_LABELS, payerPartners } from '../lib/receipts'
 import { useAppStore } from '../store/appStore'
 import type { DocType } from '../types'
-import { CategoryField } from './CategoryField'
 import { Select } from './Select'
 import { Field } from './ui'
 
@@ -77,7 +76,6 @@ export function ExpenseFields({
           placeholder={values.supplierName || 'למשל: מקדמה לשיפוץ הבר'}
         />
       </Field>
-      <CategoryField value={values.categoryId} onChange={categoryId => set('categoryId', categoryId)} />
       <div className="field-row field-row-3">
         <Field label='לפני מע"מ'>
           <input inputMode="decimal" value={values.amountBeforeVat} onChange={event => set('amountBeforeVat', event.target.value)} />

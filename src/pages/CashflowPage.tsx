@@ -110,8 +110,6 @@ export function CashflowPage() {
   const unsentSendable = sendable.filter(expense => !expense.sentAt)
   const allUnsentSelected = unsentSendable.length > 0 && unsentSendable.every(expense => selected.has(expense.id))
 
-  const categoryName = (id: string) => data.categories.find(category => category.id === id)?.name ?? ''
-
   function toggle(id: string) {
     setPrepared(null)
     setSelected(previous => {
@@ -302,7 +300,7 @@ export function CashflowPage() {
                         <button type="button" className="card-button" onClick={() => setEditing(expense)}>
                           <div className="card-title">{expense.topic}</div>
                           <div className="card-meta">
-                            {formatDate(expense.date)} · {payerLabel(data.partners, expense.payerId)} · {categoryName(expense.categoryId)}
+                            {formatDate(expense.date)} · {payerLabel(data.partners, expense.payerId)}
                           </div>
                         </button>
                         <div className={`card-amount${expense.docType === 'credit_note' ? ' credit' : ''}`}>
