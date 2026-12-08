@@ -1,8 +1,9 @@
 import { useId } from 'react'
-import { COMPANY_PAYER, type ExpenseFormValues } from '../lib/expenseForm'
+import { COMPANY_PAYER, type ExpenseFormValues, type LineFormValues } from '../lib/expenseForm'
 import { CHOOSABLE_DOC_TYPES, COMPANY_PAYER_LABEL, DOC_TYPE_LABELS, payerPartners } from '../lib/receipts'
 import { useAppStore } from '../store/appStore'
 import type { DocType } from '../types'
+import { PlusIcon, TrashIcon } from './icons'
 import { Select } from './Select'
 import { Field } from './ui'
 
@@ -90,6 +91,45 @@ export function ExpenseFields({
       <Field label="תיאור">
         <textarea value={values.description} onChange={event => set('description', event.target.value)} rows={2} />
       </Field>
+      <LineFields lines={values.lines} onChange={lines => set('lines', lines)} />
     </>
+  )
+}
+
+const emptyLine: LineFormValues = { description: '', quantity: '', unit: null, unitPrice: null, lineTotal: '' }
+
+/** The product lines read from the document, editable. */
+function LineFields({ lines, onChange }: { lines: LineFormValues[]; onChange: (lines: LineFormValues[]) => void }) {
+  const update = (index: number, patch: Partial<LineFormValues>) =>
+    onChange(lines.map((line, i) => i === index ? { ...line, ...patch } : line))
+
+  return (
+    <fieldset className="expense-lines">
+      <legend>פריטים{lines.length > 0 ? ` (${lines.length})` : ''}</legend>
+      {lines.length > 0 && (
+        <div className="expense-line expense-line-head" aria-hidden="true">
+          <span>פריט</span><span>כמות</span><span>סה״כ</span><span />
+        </div>
+      )}
+      {lines.map((line, index) => (
+        <div key={index} className="expense-line">
+          <input aria-label="פריט" value={line.description} onChange={event => update(index, { description: event.target.value })} />
+          <input
+            aria-label="כמות"
+            inputMode="decimal"
+            value={line.quantity}
+            onChange={event => update(index, { quantity: event.target.value })}
+            title={line.unit ?? undefined}
+          />
+          <input aria-label="סה״כ לפריט" inputMode="decimal" value={line.lineTotal} onChange={event => update(index, { lineTotal: event.target.value })} />
+          <button type="button" className="icon-btn" aria-label="מחיקת פריט" onClick={() => onChange(lines.filter((_, i) => i !== index))}>
+            <TrashIcon />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-ghost" onClick={() => onChange([...lines, emptyLine])}>
+        <PlusIcon /> הוספת פריט
+      </button>
+    </fieldset>
   )
 }

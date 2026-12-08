@@ -321,6 +321,20 @@ export function CashflowPage() {
                         </div>
                       )}
                       {expense.description && <p className="card-note">{expense.description}</p>}
+                      {expense.lines.length > 0 && (
+                        <details className="card-lines">
+                          <summary>{expense.lines.length === 1 ? 'פריט אחד' : `${expense.lines.length} פריטים`}</summary>
+                          <ul>
+                            {expense.lines.map((line, i) => (
+                              <li key={i}>
+                                <span>{line.description}</span>
+                                {line.quantity != null && <span className="muted"> × {line.quantity}{line.unit ? ` ${line.unit}` : ''}</span>}
+                                {line.lineTotal != null && <span className="card-lines-total">{formatMoney(line.lineTotal)}</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                       {expense.receiptUrls.length > 0 && (
                         <div className="receipt-thumbs">
                           {expense.receiptUrls.map((url, i) => (

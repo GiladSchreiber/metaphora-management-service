@@ -661,3 +661,15 @@ textarea { resize: vertical; min-height: 88px; }
 .contact-account-details dl > div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .contact-account-details dt { color: $muted; }
 .contact-account-details dd { margin: 0; }
+
+// Product lines of an expense
+.expense-lines { border: 0; padding: 0; margin: 4px 0 12px; min-width: 0; }
+.expense-lines legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.expense-line { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem 2.25rem; gap: 6px; align-items: center; margin-bottom: 6px; }
+.expense-line input { width: 100%; min-width: 0; }
+.expense-line-head { color: $muted; font-size: 0.82rem; margin-bottom: 2px; }
+.card-lines { margin-top: 8px; font-size: 0.9rem; }
+.card-lines summary { cursor: pointer; color: $muted; }
+.card-lines ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.card-lines li { display: flex; gap: 4px; padding: 3px 0; border-top: 1px solid rgba(0, 0, 0, 0.06); }
+.card-lines-total { margin-inline-start: auto; white-space: nowrap; }

@@ -1,6 +1,6 @@
 // Supabase Edge Function: analyze-document
 // Sends a photographed or uploaded receipt / invoice to Gemini and returns its
-// header details as JSON: type, supplier, number, date and totals. No line items.
+// details as JSON: type, supplier, number, date, totals and product lines.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets):
 //   GEMINI_API_KEY  – from https://aistudio.google.com/apikey (free tier)
@@ -15,7 +15,7 @@ const CORS = {
 }
 
 const PROMPT = `You are reading an Israeli business document (usually Hebrew), photographed or scanned
-by the owners of a bar-café. Classify it and extract its header details only.
+by the owners of a bar-café. Classify it and extract its details and product lines.
 
 doc_type must be one of:
 - "tax_invoice"  – חשבונית מס, including חשבונית מס / קבלה
@@ -29,6 +29,9 @@ Rules:
 - doc_date in YYYY-MM-DD format.
 - Amounts are positive numbers without currency signs (also for credit notes).
 - total_before_vat = סה"כ לפני מע"מ, vat_amount = מע"מ, total_with_vat = סה"כ לתשלום / כולל מע"מ.
+- lines: every product or service line, in printed order. line_total is the line amount as printed.
+  Keep descriptions as printed. Skip subtotal, VAT, discount-summary and payment lines.
+  Return an empty list when the document has no product lines (for example a card-payment slip).
 - If a value is not visible, return null. Never invent values.`
 
 const SCHEMA = {
@@ -42,8 +45,22 @@ const SCHEMA = {
     total_before_vat: { type: 'NUMBER', nullable: true },
     vat_amount: { type: 'NUMBER', nullable: true },
     total_with_vat: { type: 'NUMBER', nullable: true },
+    lines: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          description: { type: 'STRING' },
+          quantity: { type: 'NUMBER', nullable: true },
+          unit: { type: 'STRING', nullable: true },
+          unit_price: { type: 'NUMBER', nullable: true },
+          line_total: { type: 'NUMBER', nullable: true },
+        },
+        required: ['description'],
+      },
+    },
   },
-  required: ['doc_type'],
+  required: ['doc_type', 'lines'],
 }
 
 interface InputFile { mimeType: string; data: string } // data = base64 without the data: prefix

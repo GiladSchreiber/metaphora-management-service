@@ -58,6 +58,7 @@ function upgradeExpense(expense: Expense & { receiptUrl?: string | null }): Expe
     docNumber: rest.docNumber ?? null,
     amountBeforeVat: rest.amountBeforeVat ?? null,
     vatAmount: rest.vatAmount ?? null,
+    lines: rest.lines ?? [],
     receiptUrls: rest.receiptUrls ?? (receiptUrl ? [receiptUrl] : []),
     sentAt: rest.sentAt ?? null,
   }
@@ -150,6 +151,7 @@ export class MockRepository implements Repository {
       amountBeforeVat: input.amountBeforeVat !== undefined ? input.amountBeforeVat : existing?.amountBeforeVat ?? null,
       vatAmount: input.vatAmount !== undefined ? input.vatAmount : existing?.vatAmount ?? null,
       receiptUrls: [...kept, ...(input.newReceipts ?? [])],
+      lines: input.lines ?? existing?.lines ?? [],
       sentAt: existing?.sentAt ?? null,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     }

@@ -787,3 +787,6 @@ grant execute on function public.set_worker_password(uuid, text) to authenticate
 
 -- Ariel can pay expenses too, and shows in the totals by payer.
 update public.partners set is_payer = true where id = 'p-ariel';
+
+-- Product lines read from a receipt or invoice: [{ description, quantity, unit, unitPrice, lineTotal }].
+alter table public.expenses add column if not exists lines jsonb not null default '[]'::jsonb;

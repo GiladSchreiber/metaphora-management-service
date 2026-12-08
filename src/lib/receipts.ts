@@ -1,7 +1,7 @@
 // Pure helpers for receipts and invoices on expenses (no browser or Supabase deps).
-// Ported from baroque_worker_service's supplier documents, without line items.
+// Ported from baroque_worker_service's supplier documents, including the product lines.
 
-import type { DocType, Expense, ExtractionResult, Partner } from '../types'
+import type { DocType, Expense, ExpenseLine, ExtractionResult, Partner } from '../types'
 
 export const DOC_TYPE_LABELS: Record<DocType, string> = {
   tax_invoice: 'חשבונית מס',
@@ -207,6 +207,19 @@ export function mergeExtractions(pages: ExtractionResult[]): ExtractionResult {
 }
 
 const KNOWN_TYPES = new Set<string>(CHOOSABLE_DOC_TYPES)
+
+/** Product lines from a Gemini extraction. Lines without a description are dropped. */
+export function extractionLines(ex: ExtractionResult): ExpenseLine[] {
+  return (ex.lines ?? [])
+    .map(line => ({
+      description: (line.description ?? '').trim(),
+      quantity: line.quantity == null || Number.isNaN(line.quantity) ? null : line.quantity,
+      unit: line.unit?.trim() || null,
+      unitPrice: absOrNull(line.unit_price),
+      lineTotal: absOrNull(line.line_total),
+    }))
+    .filter(line => line.description)
+}
 
 /** Expense fields from a Gemini extraction (type checked, amounts positive, VAT completed). */
 export function extractionToFields(ex: ExtractionResult) {

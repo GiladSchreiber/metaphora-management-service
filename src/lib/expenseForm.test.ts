@@ -17,6 +17,7 @@ const expense: Expense = {
   amountBeforeVat: null,
   vatAmount: null,
   receiptUrls: ['https://x/attachments/expenses/e1/a.jpg'],
+  lines: [],
   sentAt: null,
   createdAt: '2026-11-01T10:00:00Z',
 }
@@ -30,6 +31,10 @@ const extraction: ExtractionResult = {
   total_before_vat: 100,
   vat_amount: 18,
   total_with_vat: 118,
+  lines: [
+    { description: 'חלב 3%', quantity: 12, unit: 'ליטר', unit_price: 6.5, line_total: 78 },
+    { description: '  ', quantity: 1, unit: null, unit_price: null, line_total: 1 },
+  ],
 }
 
 describe('expense form', () => {
@@ -60,6 +65,16 @@ describe('expense form', () => {
     const previous = { ...expense, docType: 'tax_invoice' as const, supplierName: 'תנובה', categoryId: 'cat-milk' }
     const form = applyExtraction(emptyForm({ payer: 'p-noam', categoryId: 'cat-first' }), extraction, [previous])
     expect(form).toMatchObject({ payer: 'p-noam', categoryId: 'cat-milk', topic: 'תנובה', amount: '118', docNumber: '42', date: '2026-11-03' })
+  })
+
+  it('reads the product lines and saves the edited ones', () => {
+    const form = applyExtraction(emptyForm({ payer: 'p', categoryId: 'c' }), extraction, [])
+    expect(form.lines).toEqual([{ description: 'חלב 3%', quantity: '12', unit: 'ליטר', unitPrice: 6.5, lineTotal: '78' }])
+    const edited = { ...form, lines: [...form.lines, { description: '', quantity: '', unit: null, unitPrice: null, lineTotal: '' }] }
+    expect(formToDraft(edited)).toMatchObject({
+      draft: { lines: [{ description: 'חלב 3%', quantity: 12, unit: 'ליטר', unitPrice: 6.5, lineTotal: 78 }] },
+    })
+    expect(reanalysisDraft(expense, extraction).lines).toHaveLength(1)
   })
 
   it('shows an unread zero amount as empty', () => {

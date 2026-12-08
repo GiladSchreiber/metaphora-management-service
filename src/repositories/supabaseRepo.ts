@@ -16,6 +16,7 @@ import type {
   DeliveryDay,
   OrderingMethod,
   ExpenseDraft,
+  ExpenseLine,
   Repository,
   Subtask,
   TaskDraft,
@@ -45,6 +46,7 @@ interface ExpenseRow {
   amount_before_vat?: number | string | null
   vat_amount?: number | string | null
   receipt_urls?: string[]
+  lines?: ExpenseLine[] | null
   sent_at?: string | null
   extraction?: ExtractionResult | null
   created_at: string
@@ -192,7 +194,7 @@ export class SupabaseRepository implements Repository {
         added.push(await this.storeFile(path, dataUrl))
       }
       const receiptUrls = [...kept, ...added]
-      const { error } = await this.supabase.from('expenses').upsert({
+      const row = {
         id,
         date: input.date,
         topic: input.topic.trim(),
@@ -210,8 +212,16 @@ export class SupabaseRepository implements Repository {
         // Older code reads the first file from here.
         receipt_url: receiptUrls[0] ?? null,
         ...(input.extraction !== undefined ? { extraction: input.extraction } : {}),
+        lines: input.lines ?? existing?.lines ?? [],
         created_at: existing?.createdAt ?? new Date().toISOString(),
-      })
+      }
+      let { error } = await this.supabase.from('expenses').upsert(row)
+      // Before the line-items migration runs, save without the lines.
+      if (error && /\blines\b/.test(error.message)) {
+        const withoutLines: Partial<typeof row> = { ...row }
+        delete withoutLines.lines
+        ;({ error } = await this.supabase.from('expenses').upsert(withoutLines))
+      }
       throwIf(error)
     } catch (err) {
       await this.removeFiles(added)
@@ -465,6 +475,7 @@ export class SupabaseRepository implements Repository {
         vatAmount: num(row.vat_amount),
         // Before the receipts migration only receipt_url exists.
         receiptUrls: row.receipt_urls ?? (row.receipt_url ? [row.receipt_url] : []),
+        lines: row.lines ?? [],
         sentAt: row.sent_at ?? null,
         createdAt: row.created_at,
       })),

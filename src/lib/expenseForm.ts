@@ -1,11 +1,41 @@
 // Form values for an expense, shared by the edit dialog and the receipt upload page.
 
 import { todayISO } from './format'
-import { amountToString, completeVat, extractionToFields, isValidIsoDate, lastCategoryFor, parseAmount } from './receipts'
-import type { DocType, Expense, ExpenseDraft, ExtractionResult } from '../types'
+import { amountToString, completeVat, extractionLines, extractionToFields, isValidIsoDate, lastCategoryFor, parseAmount } from './receipts'
+import type { DocType, Expense, ExpenseDraft, ExpenseLine, ExtractionResult } from '../types'
 
 /** Select value for "the company paid". Stored as a null payer. */
 export const COMPANY_PAYER = 'company'
+
+/** A product line as typed in the form. Unit and unit price are kept as read. */
+export interface LineFormValues {
+  description: string
+  quantity: string
+  unit: string | null
+  unitPrice: number | null
+  lineTotal: string
+}
+
+export function lineToForm(line: ExpenseLine): LineFormValues {
+  return {
+    description: line.description,
+    quantity: line.quantity == null ? '' : String(line.quantity),
+    unit: line.unit,
+    unitPrice: line.unitPrice,
+    lineTotal: amountToString(line.lineTotal),
+  }
+}
+
+function lineFromForm(line: LineFormValues): ExpenseLine {
+  const quantity = parseFloat(line.quantity.replace(/[,\s]/g, ''))
+  return {
+    description: line.description.trim(),
+    quantity: Number.isFinite(quantity) ? quantity : null,
+    unit: line.unit,
+    unitPrice: line.unitPrice,
+    lineTotal: parseAmount(line.lineTotal),
+  }
+}
 
 export interface ExpenseFormValues {
   date: string
@@ -20,6 +50,7 @@ export interface ExpenseFormValues {
   vatAmount: string
   amount: string
   description: string
+  lines: LineFormValues[]
 }
 
 export function emptyForm(defaults: { payer?: string; categoryId?: string } = {}): ExpenseFormValues {
@@ -35,6 +66,7 @@ export function emptyForm(defaults: { payer?: string; categoryId?: string } = {}
     vatAmount: '',
     amount: '',
     description: '',
+    lines: [],
   }
 }
 
@@ -55,6 +87,7 @@ export function formFromExpense(expense: Expense): ExpenseFormValues {
     vatAmount: amountToString(expense.vatAmount),
     amount: expense.docType === 'unread' && expense.amount === 0 ? '' : amountToString(expense.amount),
     description: expense.description,
+    lines: expense.lines.map(lineToForm),
   }
 }
 
@@ -80,6 +113,7 @@ export function applyExtraction(
     vatAmount: fields.vatAmount != null ? amountToString(fields.vatAmount) : form.vatAmount,
     amount: fields.amount != null ? amountToString(fields.amount) : form.amount,
     categoryId: category ?? form.categoryId,
+    lines: ex.lines?.length ? extractionLines(ex).map(lineToForm) : form.lines,
   }
 }
 
@@ -113,6 +147,7 @@ export function formToDraft(form: ExpenseFormValues): { draft: DraftFields } | {
       docNumber: form.docNumber.trim() || null,
       amountBeforeVat: vat.beforeVat,
       vatAmount: vat.vat,
+      lines: form.lines.map(lineFromForm).filter(line => line.description),
     },
   }
 }
@@ -135,6 +170,7 @@ export function reanalysisDraft(expense: Expense, ex: ExtractionResult): Expense
     docNumber: fields.docNumber,
     amountBeforeVat: fields.amountBeforeVat,
     vatAmount: fields.vatAmount,
+    lines: ex.lines?.length ? extractionLines(ex) : expense.lines,
     extraction: ex,
   }
 }

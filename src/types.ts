@@ -17,6 +17,15 @@ export type Category = NamedRecord
 /** Documents read from a photo or PDF. 'unread' means Gemini could not read it yet. */
 export type DocType = 'tax_invoice' | 'credit_note' | 'receipt' | 'other' | 'unread'
 
+/** One product line read from a document. */
+export interface ExpenseLine {
+  description: string
+  quantity: number | null
+  unit: string | null
+  unitPrice: number | null
+  lineTotal: number | null
+}
+
 export interface Expense {
   id: string
   date: string
@@ -35,6 +44,8 @@ export interface Expense {
   amountBeforeVat: number | null
   vatAmount: number | null
   receiptUrls: string[]
+  /** Product lines from the document. Empty when there are none. */
+  lines: ExpenseLine[]
   /** When the files were sent to the accountant. */
   sentAt: string | null
   createdAt: string
@@ -50,6 +61,13 @@ export interface ExtractionResult {
   total_before_vat: number | null
   vat_amount: number | null
   total_with_vat: number | null
+  lines?: {
+    description: string
+    quantity?: number | null
+    unit?: string | null
+    unit_price?: number | null
+    line_total?: number | null
+  }[]
 }
 
 export interface TaskUpdate {
@@ -130,6 +148,7 @@ export interface ExpenseDraft {
   docNumber?: string | null
   amountBeforeVat?: number | null
   vatAmount?: number | null
+  lines?: ExpenseLine[]
   extraction?: ExtractionResult | null
   /** Stored files to keep. Omit to keep all of them. */
   keepReceiptUrls?: string[]
