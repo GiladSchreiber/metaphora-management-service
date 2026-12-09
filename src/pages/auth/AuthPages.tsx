@@ -144,7 +144,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthCard title="הצטרפות לצוות" lede={<>נכנסתם בתור <span className="ltr">{email}</span>. מלאו את הפרטים, ומנהל יאשר אתכם.</>}>
+    <AuthCard title="הצטרפות לצוות" lede={<>נכנסתם בתור <span className="ltr">{email}</span>. מלאו את הפרטים כדי להיכנס.</>}>
       <form onSubmit={submit}>
         <Field label="שם מלא">
           <input value={form.name} onChange={set('name')} autoComplete="name" required autoFocus />

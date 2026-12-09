@@ -790,3 +790,10 @@ update public.partners set is_payer = true where id = 'p-ariel';
 
 -- Product lines read from a receipt or invoice: [{ description, quantity, unit, unitPrice, lineTotal }].
 alter table public.expenses add column if not exists lines jsonb not null default '[]'::jsonb;
+
+-- As in the Baroque site: a new worker joins the team right away as an employee.
+-- Admins can still change their positions and wage, or remove them, on the team page.
+alter table public.workers alter column status set default 'active';
+
+-- Workers who were waiting for approval are let in.
+update public.workers set status = 'active' where status = 'pending';

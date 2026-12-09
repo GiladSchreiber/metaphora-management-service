@@ -37,7 +37,7 @@ it('asks for the password only once a worker has one', async () => {
   expect(await auth.signInWithEmail('boss@example.com')).toBe('signedIn')
 })
 
-it('makes the first worker an active admin and later sign-ups pending', async () => {
+it('makes the first worker an admin and lets later sign-ups in as employees', async () => {
   const auth = new MockAuthGateway()
   const repo = new MockWorkforceRepository()
 
@@ -51,7 +51,7 @@ it('makes the first worker an active admin and later sign-ups pending', async ()
 
   await auth.signInWithEmail('second@example.com')
   const second = await repo.registerWorker({ ...details, name: 'אריאל' })
-  expect(second.status).toBe('pending')
+  expect(second.status).toBe('active')
   expect(second.roles).toEqual(['employee'])
   await expect(repo.registerWorker(details)).rejects.toThrow('כבר נרשמת')
 
