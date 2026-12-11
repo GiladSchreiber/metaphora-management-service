@@ -55,6 +55,8 @@ export function ReceiptUploadPage() {
   const [step, setStep] = useState<Step>('capture')
   const [files, setFiles] = useState<PendingFile[]>([])
   const [payer, setPayer] = useState(COMPANY_PAYER)
+  /** All the files are pages of one document. */
+  const [oneDocument, setOneDocument] = useState(false)
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [current, setCurrent] = useState(0)
   const [progress, setProgress] = useState(0)
@@ -107,7 +109,7 @@ export function ReceiptUploadPage() {
   async function analyzeAll() {
     if (files.length === 0) return
     if (!analyzable) {
-      setDrafts(files.map(file => draftFor([file], null, '')))
+      setDrafts(oneDocument ? [draftFor(files, null, '')] : files.map(file => draftFor([file], null, '')))
       setCurrent(0)
       setStep('review')
       return
@@ -115,6 +117,19 @@ export function ReceiptUploadPage() {
     setStep('analyzing')
     setProgress(0)
     setError('')
+    if (oneDocument && files.length > 1) {
+      // Send all the pages together, so they are read as one document.
+      let ex: ExtractionResult | null = null
+      let reason = ''
+      for (const wait of [0, 5000]) {
+        if (wait) await new Promise(resolve => setTimeout(resolve, wait))
+        try { ex = await analyzeReceipt(files); break } catch (err) { reason = errorMessage(err) }
+      }
+      setDrafts([draftFor(files, ex, ex ? '' : reason)])
+      setCurrent(0)
+      setStep('review')
+      return
+    }
     const results = await analyzeEach(files, () => setProgress(p => p + 1))
     // Give failures one more chance. Gemini's busy spells are short.
     if (results.some(result => !result.ex)) {
@@ -156,6 +171,31 @@ export function ReceiptUploadPage() {
     setError('')
     setCurrent(index)
     window.scrollTo({ top: 0 })
+  }
+
+  /** Make this document's files extra pages of the previous document. */
+  function joinPrevious() {
+    const previous = drafts[current - 1]
+    if (!draft || !previous || previous.saved || draft.saved) return
+    const extractions = [previous.extraction, draft.extraction].filter((ex): ex is ExtractionResult => ex !== null)
+    const joined: Draft = {
+      ...previous,
+      files: [...previous.files, ...draft.files],
+      extraction: extractions.length ? mergeExtractions(extractions) : null,
+      failReason: previous.extraction ? '' : previous.failReason,
+      form: previous.extraction
+        ? { ...previous.form, lines: [...previous.form.lines, ...draft.form.lines] }
+        : draft.extraction ? applyExtraction(previous.form, draft.extraction, data.expenses, suppliers) : previous.form,
+    }
+    setDrafts(drafts.flatMap((item, i) => (i === current ? [] : i === current - 1 ? [joined] : [item])))
+    goTo(current - 1)
+  }
+
+  /** Split a document of several pages back into one document per page. */
+  function splitPages() {
+    if (!draft || draft.saved || draft.files.length < 2) return
+    const pages = draft.files.map((file, i) => (i === 0 ? { ...draft, files: [file] } : draftFor([file], null, 'העמוד הופרד מהמסמך. לחצו "ניסיון חוזר" כדי לקרוא אותו.')))
+    setDrafts(drafts.flatMap((item, i) => (i === current ? pages : [item])))
   }
 
   function removeCurrent() {
@@ -234,7 +274,7 @@ export function ReceiptUploadPage() {
       {step === 'capture' && (
         <>
           <p className="lede">
-            צלמו או בחרו קבלות וחשבוניות. אפשר כמה מסמכים ביחד. למסמך עם כמה עמודים צלמו כל עמוד, והם יאוחדו לבד.
+            צלמו או בחרו קבלות וחשבוניות. אפשר כמה מסמכים ביחד. למסמך עם כמה עמודים צלמו כל עמוד בנפרד: עמודים עם אותו מספר מסמך מאוחדים לבד, ואפשר גם לסמן שכל הקבצים הם מסמך אחד.
           </p>
           {!analyzable && (
             <p className="notice-card">האתר לא מחובר ל-Supabase, לכן אין זיהוי אוטומטי. אפשר למלא את הפרטים ידנית.</p>
@@ -256,6 +296,12 @@ export function ReceiptUploadPage() {
                   />
                 ))}
               </div>
+              {files.length > 1 && (
+                <label className="check-line">
+                  <input type="checkbox" checked={oneDocument} onChange={event => setOneDocument(event.target.checked)} />
+                  כל הקבצים הם עמודים של מסמך אחד
+                </label>
+              )}
               <Field label="מי שילם? (אפשר לשנות לכל מסמך)">
                 <Select
                   ariaLabel="מי שילם"
@@ -309,6 +355,20 @@ export function ReceiptUploadPage() {
             ))}
           </div>
           {draft.files.length > 1 && <p className="muted">{draft.files.length} עמודים אוחדו למסמך אחד</p>}
+          {!draft.saved && (current > 0 && !drafts[current - 1].saved || draft.files.length > 1) && (
+            <div className="page-tools page-join">
+              {current > 0 && !drafts[current - 1].saved && (
+                <button type="button" className="btn btn-ghost" onClick={joinPrevious} disabled={saving || retrying}>
+                  זה עמוד של המסמך הקודם
+                </button>
+              )}
+              {draft.files.length > 1 && (
+                <button type="button" className="btn btn-ghost" onClick={splitPages} disabled={saving || retrying}>
+                  הפרדה למסמך לכל עמוד
+                </button>
+              )}
+            </div>
+          )}
 
           {draft.saved ? (
             <section className="stat">

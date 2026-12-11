@@ -171,8 +171,16 @@ function extractionKey(ex: ExtractionResult): DocIdentity {
   }
 }
 
+/** Pages of one document: same number and supplier. The type may differ, because
+ *  a details page ("פירוט ... לחשבונית מס מספר X") can read as another type. */
+function samePagesDocument(a: ExtractionResult, b: ExtractionResult): boolean {
+  const na = normalizeDocNumber(a.doc_number)
+  if (!na || na !== normalizeDocNumber(b.doc_number)) return false
+  return sameSupplier(extractionKey(a), extractionKey(b))
+}
+
 /** Group uploaded images into documents: images whose extraction has the same
- *  type + number + supplier are pages of one document. Images that couldn't be
+ *  number + supplier are pages of one document. Images that couldn't be
  *  read (null) or have no number stay on their own. Keeps first-seen order. */
 export function groupPages(extractions: (ExtractionResult | null)[]): number[][] {
   const groups: number[][] = []
@@ -180,7 +188,7 @@ export function groupPages(extractions: (ExtractionResult | null)[]): number[][]
     if (ex && normalizeDocNumber(ex.doc_number)) {
       const group = groups.find(g => {
         const first = extractions[g[0]]
-        return first && isSameDocument(extractionKey(first), extractionKey(ex))
+        return first && samePagesDocument(first, ex)
       })
       if (group) { group.push(i); return }
     }
@@ -196,7 +204,8 @@ export function mergeExtractions(pages: ExtractionResult[]): ExtractionResult {
   const first = <K extends keyof ExtractionResult>(k: K) => pages.find(p => p[k] != null && p[k] !== '')?.[k] ?? null
   const last = <K extends keyof ExtractionResult>(k: K) => [...pages].reverse().find(p => p[k] != null)?.[k] ?? null
   return {
-    doc_type: pages[0].doc_type,
+    // A details page may read as "other". The main page decides the type.
+    doc_type: pages.find(p => p.doc_type !== 'other')?.doc_type ?? pages[0].doc_type,
     supplier_name: first('supplier_name') as string | null,
     supplier_tax_id: first('supplier_tax_id') as string | null,
     doc_number: first('doc_number') as string | null,

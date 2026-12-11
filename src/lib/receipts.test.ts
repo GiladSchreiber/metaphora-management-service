@@ -99,6 +99,12 @@ describe('batches', () => {
     expect(merged.total_with_vat).toBe(118)
   })
 
+  it('joins a details page read as another type, and keeps the main type', () => {
+    const groups = groupPages([ex({ doc_type: 'tax_invoice' }), ex({ doc_type: 'other' })])
+    expect(groups).toEqual([[0, 1]])
+    expect(mergeExtractions([ex({ doc_type: 'other' }), ex({ doc_type: 'tax_invoice' })]).doc_type).toBe('tax_invoice')
+  })
+
   it('keeps the product lines of every page, in page order', () => {
     const merged = mergeExtractions([
       ex({ lines: [{ description: 'חלב' }] }),

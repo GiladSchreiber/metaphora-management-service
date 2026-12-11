@@ -32,6 +32,10 @@ Rules:
 - lines: every product or service line, in printed order. line_total is the line amount as printed.
   Keep descriptions as printed. Skip subtotal, VAT, discount-summary and payment lines.
   Return an empty list when the document has no product lines (for example a card-payment slip).
+- A page may be a continuation or details page of another document, for example
+  "פירוט סכומים ... לחשבונית מס מספר X". Then return that document's type and number (X).
+- Several images in one request are pages of ONE document. Combine them: header from the
+  first page that has it, totals from the summary, and the lines of all pages.
 - If a value is not visible, return null. Never invent values.`
 
 const SCHEMA = {
