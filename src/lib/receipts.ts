@@ -190,7 +190,8 @@ export function groupPages(extractions: (ExtractionResult | null)[]): number[][]
 }
 
 /** Combine the per-page extractions of one document. Header fields come from the
- *  first page that has them; totals from the last page that has them. */
+ *  first page that has them; totals from the last page that has them; product
+ *  lines from all pages, in page order. */
 export function mergeExtractions(pages: ExtractionResult[]): ExtractionResult {
   const first = <K extends keyof ExtractionResult>(k: K) => pages.find(p => p[k] != null && p[k] !== '')?.[k] ?? null
   const last = <K extends keyof ExtractionResult>(k: K) => [...pages].reverse().find(p => p[k] != null)?.[k] ?? null
@@ -203,6 +204,7 @@ export function mergeExtractions(pages: ExtractionResult[]): ExtractionResult {
     total_before_vat: last('total_before_vat') as number | null,
     vat_amount: last('vat_amount') as number | null,
     total_with_vat: last('total_with_vat') as number | null,
+    lines: pages.flatMap(page => page.lines ?? []),
   }
 }
 

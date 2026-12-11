@@ -98,6 +98,14 @@ describe('batches', () => {
     expect(merged.supplier_name).toBe('תנובה בע"מ')
     expect(merged.total_with_vat).toBe(118)
   })
+
+  it('keeps the product lines of every page, in page order', () => {
+    const merged = mergeExtractions([
+      ex({ lines: [{ description: 'חלב' }] }),
+      ex({ lines: [{ description: 'גבינה' }, { description: 'שמנת' }] }),
+    ])
+    expect(merged.lines?.map(line => line.description)).toEqual(['חלב', 'גבינה', 'שמנת'])
+  })
 })
 
 describe('sending', () => {
