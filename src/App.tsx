@@ -8,7 +8,6 @@ import { ContactsPage } from './pages/ContactsPage'
 import { IncomePage } from './pages/IncomePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ReceiptUploadPage } from './pages/ReceiptUploadPage'
-import { TasksPage } from './pages/TasksPage'
 import { InactivePage, LoadingPage, LoginPage, PendingPage, RegisterPage } from './pages/auth/AuthPages'
 import { HoursPage } from './pages/hours/HoursPage'
 import { MyHoursPage } from './pages/hours/MyHoursPage'
@@ -47,7 +46,6 @@ function SignedInApp({ worker }: { worker: Worker }) {
         <Route path="hours/new" element={guard(admin, <ShiftEditorPage />)} />
         <Route path="hours/:id" element={guard(admin, <ShiftEditorPage />)} />
         <Route path="income" element={guard(admin, <IncomePage />)} />
-        <Route path="tasks" element={guard(admin, <TasksPage />)} />
         <Route path="cashflow" element={guard(admin, <CashflowPage />)} />
         <Route path="cashflow/upload" element={guard(admin, <ReceiptUploadPage />)} />
         <Route path="contacts" element={guard(admin, <ContactsPage />)} />

@@ -2,8 +2,6 @@ import { contactDetails, prepareContactDetails } from '../lib/contactDetails'
 import { buildSeed } from '../data/seed'
 import { loadContactSeeds } from '../data/loadContacts'
 import { assertCategoryFree, assertPartnerFree, assertUniqueName } from '../lib/guards'
-import { assertTaskParent } from '../lib/taskHierarchy'
-import { taskDetailsMode } from '../lib/taskDetails'
 import { newId } from '../lib/format'
 import type {
   AppData,
@@ -12,10 +10,6 @@ import type {
   Expense,
   ExpenseDraft,
   Repository,
-  Task,
-  TaskDraft,
-  TaskStatus,
-  TaskUpdate,
 } from '../types'
 
 const STORAGE_KEY = 'metaphora.v1'
@@ -29,15 +23,11 @@ function read(): AppData {
   if (!raw) return write(seed())
   try {
     const parsed = JSON.parse(raw) as AppData
-    if (!parsed.partners || !parsed.categories || !parsed.tasks || !parsed.expenses || !parsed.contacts) {
+    if (!parsed.partners || !parsed.categories || !parsed.expenses || !parsed.contacts) {
       return write(seed())
     }
-    parsed.tasks = parsed.tasks.map(task => ({
-      ...task,
-      parentTaskId: task.parentTaskId ?? null,
-      subtasks: task.subtasks ?? [],
-      detailsMode: taskDetailsMode({ ...task, subtasks: task.subtasks ?? [] }),
-    }))
+    // Tasks were removed; drop any stored in this browser.
+    delete (parsed as AppData & { tasks?: unknown }).tasks
     parsed.contacts = parsed.contacts.map(contact => ({ ...contact, ...contactDetails(contact) }))
     parsed.partners = parsed.partners.map(partner => ({ ...partner, isPayer: partner.isPayer ?? true }))
     parsed.expenses = parsed.expenses.map(expense => upgradeExpense(expense))
@@ -171,89 +161,6 @@ export class MockRepository implements Repository {
     const data = read()
     const sentAt = sent ? new Date().toISOString() : null
     data.expenses = data.expenses.map(expense => ids.includes(expense.id) ? { ...expense, sentAt } : expense)
-    write(data)
-  }
-
-  async saveTask(input: TaskDraft): Promise<string> {
-    const data = read()
-    const existing = input.id ? data.tasks.find(task => task.id === input.id) : undefined
-    if (input.id && !existing) throw new Error('המשימה לא נמצאה')
-    const id = existing?.id ?? newId('task')
-    const parentTaskId = input.parentTaskId !== undefined ? input.parentTaskId : existing?.parentTaskId ?? null
-    assertTaskParent(data.tasks, id, parentTaskId)
-    let photoUrl = existing?.photoUrl ?? null
-    if (input.clearPhoto) photoUrl = null
-    if (input.photoDataUrl) photoUrl = input.photoDataUrl
-    const doneAt = input.status === 'done'
-      ? existing?.doneAt ?? new Date().toISOString()
-      : null
-    const task: Task = {
-      id,
-      parentTaskId,
-      topic: input.topic.trim(),
-      description: input.description.trim(),
-      categoryId: input.categoryId,
-      ownerIds: [...new Set(input.ownerIds)],
-      urgency: input.urgency,
-      status: input.status,
-      doneAt,
-      photoUrl,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-      detailsMode: input.detailsMode !== undefined ? input.detailsMode : existing?.detailsMode ?? null,
-      subtasks: (input.subtasks ?? existing?.subtasks ?? []).map(item => ({ ...item, title: item.title.trim() })),
-      updates: existing?.updates ?? [],
-    }
-    data.tasks = existing
-      ? data.tasks.map(item => item.id === task.id ? task : item)
-      : [task, ...data.tasks]
-    write(data)
-    return task.id
-  }
-
-  async deleteTask(id: string): Promise<void> {
-    const data = read()
-    data.tasks = data.tasks.filter(task => task.id !== id).map(task =>
-      task.parentTaskId === id ? { ...task, parentTaskId: null } : task,
-    )
-    write(data)
-  }
-
-  async setTaskStatus(id: string, status: TaskStatus): Promise<void> {
-    const data = read()
-    const task = data.tasks.find(item => item.id === id)
-    if (!task) throw new Error('המשימה לא נמצאה')
-    task.status = status
-    task.doneAt = status === 'done' ? task.doneAt ?? new Date().toISOString() : null
-    write(data)
-  }
-
-  async setSubtaskDone(taskId: string, subtaskId: string, done: boolean): Promise<void> {
-    const data = read()
-    const subtask = data.tasks.find(task => task.id === taskId)?.subtasks.find(item => item.id === subtaskId)
-    if (!subtask) throw new Error('תת המשימה לא נמצאה')
-    subtask.done = done
-    write(data)
-  }
-
-  async addTaskUpdate(input: { taskId: string; body: string; partnerId: string | null }): Promise<void> {
-    const data = read()
-    const task = data.tasks.find(item => item.id === input.taskId)
-    if (!task) throw new Error('המשימה לא נמצאה')
-    const update: TaskUpdate = {
-      id: newId('upd'),
-      body: input.body.trim(),
-      partnerId: input.partnerId,
-      createdAt: new Date().toISOString(),
-    }
-    task.updates = [...task.updates, update]
-    write(data)
-  }
-
-  async deleteTaskUpdate(taskId: string, updateId: string): Promise<void> {
-    const data = read()
-    const task = data.tasks.find(item => item.id === taskId)
-    if (!task) throw new Error('המשימה לא נמצאה')
-    task.updates = task.updates.filter(update => update.id !== updateId)
     write(data)
   }
 

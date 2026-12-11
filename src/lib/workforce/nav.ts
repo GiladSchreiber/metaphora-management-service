@@ -15,7 +15,6 @@ export function navItems(worker: Worker): NavItem[] {
       { to: '/hours', label: 'שעות' },
       { to: '/income', label: 'הכנסות' },
       schedule,
-      { to: '/tasks', label: 'משימות' },
       { to: '/cashflow', label: 'תזרים' },
       { to: '/contacts', label: 'אנשי קשר' },
       ...(hasRole(worker, 'employee') ? [{ to: '/report', label: 'דיווח' }] : []),

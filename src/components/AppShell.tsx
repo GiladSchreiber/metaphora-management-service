@@ -20,7 +20,7 @@ export function AppShell() {
   const clearScheduleError = useScheduleStore(state => state.clearError)
 
   useEffect(() => {
-    // Cash flow, tasks and contacts belong to admins only.
+    // Cash flow and contacts belong to admins only.
     if (admin) void refreshAppData()
     void loadWorkforce(admin)
   }, [admin, refreshAppData, loadWorkforce])

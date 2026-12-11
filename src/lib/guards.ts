@@ -10,17 +10,12 @@ export function assertUniqueName(records: NamedRecord[], name: string, ignoreId?
 }
 
 export function assertPartnerFree(data: AppData, id: string): void {
-  const usedByExpense = data.expenses.some(expense => expense.payerId === id)
-  const usedByTask = data.tasks.some(task =>
-    task.ownerIds.includes(id) || task.updates.some(update => update.partnerId === id),
-  )
-  if (usedByExpense || usedByTask) {
-    throw new Error('אי אפשר למחוק שותף שמשויך לתזרים, למשימה או לעדכון')
+  if (data.expenses.some(expense => expense.payerId === id)) {
+    throw new Error('אי אפשר למחוק שותף שמשויך לתזרים')
   }
 }
 
 export function assertCategoryFree(data: AppData, id: string): void {
   const used = data.expenses.some(expense => expense.categoryId === id)
-    || data.tasks.some(task => task.categoryId === id)
   if (used) throw new Error('אי אפשר למחוק קטגוריה שבשימוש')
 }

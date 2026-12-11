@@ -1,7 +1,5 @@
 import { contactDetails, prepareContactDetails } from '../lib/contactDetails'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { assertTaskParent } from '../lib/taskHierarchy'
-import { taskDetailsMode } from '../lib/taskDetails'
 import { buildSeed } from '../data/seed'
 import { loadContactSeeds } from '../data/loadContacts'
 import { assertCategoryFree, assertPartnerFree, assertUniqueName } from '../lib/guards'
@@ -18,12 +16,6 @@ import type {
   ExpenseDraft,
   ExpenseLine,
   Repository,
-  Subtask,
-  TaskDraft,
-  TaskDetailsMode,
-  TaskStatus,
-  TaskUpdate,
-  Urgency,
 } from '../types'
 
 const BUCKET = 'attachments'
@@ -53,28 +45,6 @@ interface ExpenseRow {
 }
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v))
-interface TaskRow {
-  id: string
-  parent_task_id?: string | null
-  topic: string
-  description: string | null
-  category_id: string
-  urgency: Urgency
-  status: TaskStatus
-  done_at: string | null
-  photo_url: string | null
-  details_mode?: TaskDetailsMode
-  subtasks?: Subtask[]
-  created_at: string
-}
-interface OwnerRow { task_id: string; partner_id: string }
-interface UpdateRow {
-  id: string
-  task_id: string
-  body: string
-  partner_id: string | null
-  created_at: string
-}
 interface ContactRow {
   supplier_categories?: ContactCategory[]
   delivery_days?: DeliveryDay[]
@@ -247,91 +217,6 @@ export class SupabaseRepository implements Repository {
     throwIf(error)
   }
 
-  async saveTask(input: TaskDraft): Promise<string> {
-    const data = await this.fetchAll()
-    const existing = input.id ? data.tasks.find(task => task.id === input.id) : undefined
-    if (input.id && !existing) throw new Error('המשימה לא נמצאה')
-    const id = existing?.id ?? newId('task')
-    const parentTaskId = input.parentTaskId !== undefined ? input.parentTaskId : existing?.parentTaskId ?? null
-    assertTaskParent(data.tasks, id, parentTaskId)
-    let photoUrl = existing?.photoUrl ?? null
-    if (input.clearPhoto) {
-      await this.removeFile(photoUrl)
-      photoUrl = null
-    }
-    if (input.photoDataUrl) {
-      photoUrl = await this.storeFile(`tasks/${id}.jpg`, input.photoDataUrl)
-    }
-    const doneAt = input.status === 'done'
-      ? existing?.doneAt ?? new Date().toISOString()
-      : null
-    const { error } = await this.supabase.from('tasks').upsert({
-      id,
-      parent_task_id: parentTaskId,
-      topic: input.topic.trim(),
-      description: input.description.trim(),
-      category_id: input.categoryId,
-      urgency: input.urgency,
-      status: input.status,
-      done_at: doneAt,
-      photo_url: photoUrl,
-      details_mode: input.detailsMode !== undefined ? input.detailsMode : existing?.detailsMode ?? null,
-      subtasks: (input.subtasks ?? existing?.subtasks ?? []).map(item => ({ ...item, title: item.title.trim() })),
-      created_at: existing?.createdAt ?? new Date().toISOString(),
-    })
-    throwIf(error)
-    const { error: deleteOwnersError } = await this.supabase.from('task_owners').delete().eq('task_id', id)
-    throwIf(deleteOwnersError)
-    const owners = [...new Set(input.ownerIds)].map(partnerId => ({ task_id: id, partner_id: partnerId }))
-    if (owners.length > 0) {
-      const { error: ownersError } = await this.supabase.from('task_owners').insert(owners)
-      throwIf(ownersError)
-    }
-    return id
-  }
-
-  async deleteTask(id: string): Promise<void> {
-    const data = await this.fetchAll()
-    const existing = data.tasks.find(task => task.id === id)
-    await this.removeFile(existing?.photoUrl ?? null)
-    const { error } = await this.supabase.from('tasks').delete().eq('id', id)
-    throwIf(error)
-  }
-
-  async setTaskStatus(id: string, status: TaskStatus): Promise<void> {
-    const { data, error } = await this.supabase.from('tasks').update({
-      status,
-      done_at: status === 'done' ? new Date().toISOString() : null,
-    }).eq('id', id).select('id').single()
-    throwIf(error)
-    if (!data) throw new Error('המשימה לא נמצאה')
-  }
-
-  async setSubtaskDone(taskId: string, subtaskId: string, done: boolean): Promise<void> {
-    const { error } = await this.supabase.rpc('set_task_subtask_done', {
-      task_id: taskId,
-      subtask_id: subtaskId,
-      is_done: done,
-    })
-    throwIf(error)
-  }
-
-  async addTaskUpdate(input: { taskId: string; body: string; partnerId: string | null }): Promise<void> {
-    const { error } = await this.supabase.from('task_updates').insert({
-      id: newId('upd'),
-      task_id: input.taskId,
-      body: input.body.trim(),
-      partner_id: input.partnerId,
-      created_at: new Date().toISOString(),
-    })
-    throwIf(error)
-  }
-
-  async deleteTaskUpdate(taskId: string, updateId: string): Promise<void> {
-    const { error } = await this.supabase.from('task_updates').delete().eq('id', updateId).eq('task_id', taskId)
-    throwIf(error)
-  }
-
   async saveContact(input: ContactDraft): Promise<void> {
     const data = await this.fetchAll()
     const existing = input.id ? data.contacts.find(contact => contact.id === input.id) : undefined
@@ -365,6 +250,7 @@ export class SupabaseRepository implements Repository {
 
   private async ensureSeed(): Promise<void> {
     const meta = await this.readMeta()
+    // The flag keeps its old name so existing projects don't seed partners again.
     if (meta.tasks_seeded !== '1') {
       const seed = buildSeed([])
       const { error: partnersError } = await this.supabase.from('partners').upsert(
@@ -377,25 +263,6 @@ export class SupabaseRepository implements Repository {
         seed.categories.map(category => ({ id: category.id, name: category.name, sort_order: category.sortOrder })),
       )
       throwIf(categoriesError)
-      const { error: tasksError } = await this.supabase.from('tasks').upsert(seed.tasks.map(task => ({
-        id: task.id,
-        topic: task.topic,
-        description: task.description,
-        category_id: task.categoryId,
-        urgency: task.urgency,
-        status: task.status,
-        done_at: task.doneAt,
-        photo_url: task.photoUrl,
-        created_at: task.createdAt,
-      })))
-      throwIf(tasksError)
-      const owners = seed.tasks.flatMap(task =>
-        task.ownerIds.map(partnerId => ({ task_id: task.id, partner_id: partnerId })),
-      )
-      if (owners.length > 0) {
-        const { error: ownersError } = await this.supabase.from('task_owners').upsert(owners)
-        throwIf(ownersError)
-      }
       await this.writeMeta('tasks_seeded', '1')
     }
 
@@ -421,36 +288,12 @@ export class SupabaseRepository implements Repository {
   }
 
   private async fetchAll(): Promise<AppData> {
-    const [partners, categories, expenses, tasks, owners, updates, contacts] = await Promise.all([
+    const [partners, categories, expenses, contacts] = await Promise.all([
       this.select<PartnerRow>('partners'),
       this.select<CategoryRow>('categories'),
       this.select<ExpenseRow>('expenses'),
-      this.select<TaskRow>('tasks'),
-      this.select<OwnerRow>('task_owners'),
-      this.select<UpdateRow>('task_updates'),
       this.select<ContactRow>('contacts'),
     ])
-
-    const ownersByTask = new Map<string, string[]>()
-    for (const owner of owners) {
-      const list = ownersByTask.get(owner.task_id) ?? []
-      list.push(owner.partner_id)
-      ownersByTask.set(owner.task_id, list)
-    }
-    const updatesByTask = new Map<string, TaskUpdate[]>()
-    for (const update of updates) {
-      const list = updatesByTask.get(update.task_id) ?? []
-      list.push({
-        id: update.id,
-        body: update.body,
-        partnerId: update.partner_id,
-        createdAt: update.created_at,
-      })
-      updatesByTask.set(update.task_id, list)
-    }
-    for (const list of updatesByTask.values()) {
-      list.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    }
 
     return {
       partners: partners
@@ -478,22 +321,6 @@ export class SupabaseRepository implements Repository {
         lines: row.lines ?? [],
         sentAt: row.sent_at ?? null,
         createdAt: row.created_at,
-      })),
-      tasks: tasks.map(row => ({
-        id: row.id,
-        parentTaskId: row.parent_task_id ?? null,
-        topic: row.topic,
-        description: row.description ?? '',
-        categoryId: row.category_id,
-        ownerIds: ownersByTask.get(row.id) ?? [],
-        urgency: row.urgency,
-        status: row.status,
-        doneAt: row.done_at,
-        photoUrl: row.photo_url,
-        createdAt: row.created_at,
-        detailsMode: taskDetailsMode({ detailsMode: row.details_mode, subtasks: row.subtasks ?? [], updates: updatesByTask.get(row.id) ?? [] }),
-        subtasks: row.subtasks ?? [],
-        updates: updatesByTask.get(row.id) ?? [],
       })),
       contacts: contacts.map(row => ({
         ...contactDetails({
@@ -548,12 +375,6 @@ export class SupabaseRepository implements Repository {
     }
     const { data } = this.supabase.storage.from(BUCKET).getPublicUrl(path)
     return `${data.publicUrl}?v=${Date.now()}`
-  }
-
-  private async removeFile(url: string | null): Promise<void> {
-    const path = storagePath(url)
-    if (!path) return
-    await this.supabase.storage.from(BUCKET).remove([path])
   }
 
   private async removeFiles(urls: string[]): Promise<void> {
