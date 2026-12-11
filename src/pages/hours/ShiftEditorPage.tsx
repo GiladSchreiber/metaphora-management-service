@@ -4,6 +4,7 @@ import { ShiftForm } from '../../components/ShiftForm'
 import { ConfirmModal, PageHead } from '../../components/workforce'
 import { canReportForOthers, type ShiftInput } from '../../lib/workforce/types'
 import { useWorkforceStore } from '../../store/workforceStore'
+import { copyShiftMessage } from './shiftMessage'
 
 /** Admins add any entry for a worker (including fixed amounts), or edit and delete one. */
 export function ShiftEditorPage() {
@@ -21,6 +22,8 @@ export function ShiftEditorPage() {
   const workerId = shift?.employeeId ?? params.get('worker') ?? ''
   const worker = workers.find(item => item.id === workerId)
 
+  const workerName = worker?.name ?? ''
+
   if ((id && !shift) || !worker) {
     return (
       <main className="page">
@@ -32,14 +35,21 @@ export function ShiftEditorPage() {
   }
 
   async function submit(input: ShiftInput) {
+    // Copy the same WhatsApp text a worker gets after reporting. Start before any await (iOS Safari).
+    const activeNames = workers.filter(item => item.status === 'active').map(item => item.name)
+    const copied = copyShiftMessage(input, workerName, activeNames)
     if (id) await updateShift(id, input)
     else await addShift(input)
+    await copied
     navigate(-1)
   }
 
   return (
     <main className="page">
-      <PageHead title={id ? `עריכת רשומה — ${worker.name}` : `רשומה חדשה — ${worker.name}`}>
+      <PageHead
+        title={id ? `עריכת רשומה — ${worker.name}` : `רשומה חדשה — ${worker.name}`}
+        lede="אחרי השמירה הדיווח מועתק, ואפשר להדביק אותו בקבוצת הוואטסאפ."
+      >
         <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>חזרה</button>
       </PageHead>
       <div className="form-card hours-form-card">
