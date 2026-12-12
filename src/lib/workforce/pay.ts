@@ -446,6 +446,18 @@ export function formatHours(hours: number): string {
   return hours % 1 === 0 ? String(hours) : hours.toFixed(1)
 }
 
+/** X divided by the number of transactions, or null when either is missing. */
+export function averagePerTransaction(revenue: number | null | undefined, transactions: number | null | undefined): number | null {
+  if (revenue == null || !transactions) return null
+  return revenue / transactions
+}
+
+/** Average amounts keep one decimal when it matters (e.g. 47.5). */
+export function formatAverage(amount: number): string {
+  const rounded = Math.round(amount * 10) / 10
+  return rounded % 1 === 0 ? formatAmount(rounded) : rounded.toFixed(1)
+}
+
 /** The text copied after a report, for the team WhatsApp group. */
 export function buildShiftMessage(input: Omit<Shift, 'id' | 'submittedAt' | 'employeeId'>, workerName: string): string {
   const hours = isFlatShift(input.type) ? 0 : shiftMinutes(input.startTime, input.endTime) / 60
@@ -458,12 +470,21 @@ export function buildShiftMessage(input: Omit<Shift, 'id' | 'submittedAt' | 'emp
     SHIFT_TYPE_LABELS[input.type],
     ...(hours > 0 ? [`${hoursText} שעות (${input.startTime}–${input.endTime})`] : []),
   ]
-  if (input.revenue != null || input.cash != null || input.credit != null || input.tips != null) {
+  const hasSplitTip = input.tipsCash != null || input.tipsCredit != null
+  if (input.revenue != null || input.cash != null || input.credit != null || input.tips != null || input.transactions != null) {
     lines.push('', 'פרטי קופה:')
     if (input.revenue != null) lines.push(`סה"כ: ₪${formatAmount(input.revenue)}`)
     if (input.credit != null) lines.push(`אשראי: ₪${formatAmount(input.credit)}`)
     if (input.cash != null) lines.push(`מזומן: ₪${formatAmount(input.cash)}`)
-    if (input.tips != null) lines.push(`טיפ: ₪${formatAmount(input.tips)}`)
+    if (hasSplitTip) {
+      lines.push(`טיפ במזומן: ₪${formatAmount(input.tipsCash ?? 0)}`)
+      lines.push(`טיפ באשראי: ₪${formatAmount(input.tipsCredit ?? 0)}`)
+    } else if (input.tips != null) {
+      lines.push(`טיפ: ₪${formatAmount(input.tips)}`)
+    }
+    if (input.transactions != null) lines.push(`עסקאות: ${input.transactions}`)
+    const average = averagePerTransaction(input.revenue, input.transactions)
+    if (average != null) lines.push(`ממוצע לעסקה: ₪${formatAverage(average)}`)
   }
   return lines.join('\n')
 }

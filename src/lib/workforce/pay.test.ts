@@ -4,7 +4,7 @@ if (g.process) g.process.env.TZ = 'Asia/Jerusalem'
 
 import { describe, expect, it } from 'vitest'
 import {
-  aggregateShifts, buildTipMap, calcSalary, dailyIncome, HOLIDAY_RATE, isWithinEditWindow,
+  aggregateShifts, averagePerTransaction, buildShiftMessage, buildTipMap, calcSalary, dailyIncome, HOLIDAY_RATE, isWithinEditWindow,
   PAY_RULES, resolveWage, SHABBAT_RATE, shabbatTimesFor, splitShiftHours,
 } from './pay'
 import type { Shift, Worker } from './types'
@@ -329,5 +329,32 @@ describe('isWithinEditWindow', () => {
 
   it('closes after the next day', () => {
     expect(isWithinEditWindow(sent, new Date('2026-05-06T00:01:00').getTime())).toBe(false)
+  })
+})
+
+describe('register report text', () => {
+  const base = { date: '2026-12-11', type: 'evening' as const, startTime: '16:00', endTime: '23:00' }
+
+  it('lists both tips, the transaction count and the average per transaction', () => {
+    const text = buildShiftMessage({
+      ...base, revenue: 4750, credit: 4000, cash: 750, tips: 300, tipsCash: 120, tipsCredit: 180, transactions: 100,
+    }, 'דנה')
+    expect(text).toContain('טיפ במזומן: ₪120')
+    expect(text).toContain('טיפ באשראי: ₪180')
+    expect(text).toContain('עסקאות: 100')
+    expect(text).toContain('ממוצע לעסקה: ₪47.5')
+    expect(text).not.toContain('טיפ: ')
+  })
+
+  it('keeps the single tip line for reports from before the split', () => {
+    const text = buildShiftMessage({ ...base, revenue: 3000, tips: 200 }, 'דנה')
+    expect(text).toContain('טיפ: ₪200')
+    expect(text).not.toContain('ממוצע לעסקה')
+  })
+
+  it('has no average without a transaction count', () => {
+    expect(averagePerTransaction(1000, 0)).toBeNull()
+    expect(averagePerTransaction(null, 10)).toBeNull()
+    expect(averagePerTransaction(1000, 8)).toBe(125)
   })
 })

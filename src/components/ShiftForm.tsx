@@ -43,6 +43,7 @@ interface FormErrors {
 
 const toText = (value: number | undefined) => (value == null ? '' : String(value))
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Number(value))
+const toCount = (value: string) => (value.trim() === '' ? undefined : Math.max(0, Math.round(Number(value))))
 
 function MoneyInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
@@ -74,9 +75,13 @@ export function ShiftForm({
   const [revenue, setRevenue] = useState(toText(initialValues?.revenue))
   const [cash, setCash] = useState(toText(initialValues?.cash))
   const [credit, setCredit] = useState(toText(initialValues?.credit))
-  const [tips, setTips] = useState(toText(initialValues?.tips))
+  // Reports from before the split only have a total tip; it shows as the cash tip.
+  const legacyTip = initialValues?.tipsCash == null && initialValues?.tipsCredit == null ? initialValues?.tips : undefined
+  const [tipsCash, setTipsCash] = useState(toText(initialValues?.tipsCash ?? legacyTip))
+  const [tipsCredit, setTipsCredit] = useState(toText(initialValues?.tipsCredit))
+  const [transactions, setTransactions] = useState(toText(initialValues?.transactions))
   const [registerOpen, setRegisterOpen] = useState(
-    Boolean(initialValues?.revenue || initialValues?.cash || initialValues?.credit || initialValues?.tips),
+    Boolean(initialValues?.revenue || initialValues?.cash || initialValues?.credit || initialValues?.tips || initialValues?.transactions),
   )
   const [repeatMonthly, setRepeatMonthly] = useState(false)
   const [reportForId, setReportForId] = useState(initialValues?.employeeId ?? employeeId)
@@ -102,6 +107,14 @@ export function ShiftForm({
     return Object.keys(next).length === 0
   }
 
+  function registerTips(fixed: boolean): Pick<ShiftInput, 'tips' | 'tipsCash' | 'tipsCredit'> {
+    if (fixed) return { tips: undefined, tipsCash: undefined, tipsCredit: undefined }
+    const cashTip = toNumber(tipsCash)
+    const creditTip = toNumber(tipsCredit)
+    const total = cashTip == null && creditTip == null ? undefined : (cashTip ?? 0) + (creditTip ?? 0)
+    return { tips: total, tipsCash: cashTip, tipsCredit: creditTip }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || !validate()) return
@@ -119,7 +132,8 @@ export function ShiftForm({
         revenue: isFixed ? undefined : toNumber(revenue),
         cash: isFixed ? undefined : toNumber(cash),
         credit: isFixed ? undefined : toNumber(credit),
-        tips: isFixed ? undefined : toNumber(tips),
+        ...registerTips(isFixed),
+        transactions: isFixed ? undefined : toCount(transactions),
       })
     } catch (err) {
       setSubmitError(errorMessage(err))
@@ -133,7 +147,11 @@ export function ShiftForm({
       <MoneyInput label="X (סך הכל)" value={revenue} onChange={setRevenue} />
       <MoneyInput label="אשראי" value={credit} onChange={setCredit} />
       <MoneyInput label="מזומן" value={cash} onChange={setCash} />
-      <MoneyInput label="טיפ" value={tips} onChange={setTips} />
+      <MoneyInput label="טיפ במזומן" value={tipsCash} onChange={setTipsCash} />
+      <MoneyInput label="טיפ באשראי" value={tipsCredit} onChange={setTipsCredit} />
+      <Field label="מספר עסקאות">
+        <input type="number" inputMode="numeric" min="0" step="1" placeholder="0" value={transactions} onChange={event => setTransactions(event.target.value)} />
+      </Field>
     </div>
   )
 

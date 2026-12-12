@@ -69,7 +69,12 @@ export interface Shift {
   revenue?: number
   cash?: number
   credit?: number
+  /** Total tip (cash + credit). Pay and tip sharing use this. */
   tips?: number
+  tipsCash?: number
+  tipsCredit?: number
+  /** Number of register transactions (עסקאות) in the X. */
+  transactions?: number
   /** Fixed amount for global / taxi / nesia entries. */
   amount?: number
   submittedAt: string

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { MonthPicker, PageHead } from '../components/workforce'
 import { currentMonth } from '../lib/workforce/dates'
-import { aggregateShifts, buildTipMap, dailyIncome, formatAmount, shabbatTimesFor, type ShabbatTimes } from '../lib/workforce/pay'
+import { aggregateShifts, averagePerTransaction, buildTipMap, dailyIncome, formatAmount, formatAverage, shabbatTimesFor, type ShabbatTimes } from '../lib/workforce/pay'
 import { isWorker, type HolidayPeriod, type Shift, type Worker } from '../lib/workforce/types'
 import { useWorkforceStore } from '../store/workforceStore'
 
@@ -35,7 +35,19 @@ function percentChange(current: number, previous: number): number | null {
 function monthTotals(days: Shift[]) {
   const sum = (key: 'revenue' | 'cash' | 'credit') => days.reduce((total, shift) => total + (shift[key] ?? 0), 0)
   const revenue = sum('revenue')
-  return { revenue, cash: sum('cash'), credit: sum('credit'), average: days.length ? revenue / days.length : 0, days: days.length }
+  // Only days that reported a transaction count go into the average per transaction.
+  const counted = days.filter(day => day.transactions)
+  const transactions = counted.reduce((total, day) => total + (day.transactions ?? 0), 0)
+  const countedRevenue = counted.reduce((total, day) => total + (day.revenue ?? 0), 0)
+  return {
+    revenue,
+    cash: sum('cash'),
+    credit: sum('credit'),
+    average: days.length ? revenue / days.length : 0,
+    days: days.length,
+    transactions,
+    perTransaction: averagePerTransaction(countedRevenue, transactions),
+  }
 }
 
 function totalSalary(
@@ -110,10 +122,14 @@ export function OverviewPage() {
     return days?.length ? monthTotals(days) : null
   }, [daysByMonth, lastYearMonth])
 
-  const tips = useMemo(
-    () => shifts.filter(shift => shift.date.startsWith(month)).reduce((sum, shift) => sum + (shift.tips ?? 0), 0),
-    [shifts, month],
-  )
+  const tips = useMemo(() => {
+    const inMonth = shifts.filter(shift => shift.date.startsWith(month))
+    return {
+      total: inMonth.reduce((sum, shift) => sum + (shift.tips ?? 0), 0),
+      cash: inMonth.reduce((sum, shift) => sum + (shift.tipsCash ?? 0), 0),
+      credit: inMonth.reduce((sum, shift) => sum + (shift.tipsCredit ?? 0), 0),
+    }
+  }, [shifts, month])
   const salary = useMemo(
     () => totalSalary(shifts, workers, month, getTimes, holidays, tipMap),
     [shifts, workers, month, getTimes, holidays, tipMap],
@@ -177,7 +193,30 @@ export function OverviewPage() {
         </div>
         <div className="stat-card">
           <span className="stat-label">סה"כ טיפ</span>
-          <span className="stat-value">₪{formatAmount(tips)}</span>
+          <span className="stat-value">₪{formatAmount(tips.total)}</span>
+          {(tips.cash > 0 || tips.credit > 0) && (
+            <span className="stat-sub">מזומן ₪{formatAmount(tips.cash)} · אשראי ₪{formatAmount(tips.credit)}</span>
+          )}
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">עסקאות</span>
+          <span className="stat-value">{current.transactions ? formatAmount(current.transactions) : '—'}</span>
+          {lastYear?.transactions ? (
+            <span className="stat-sub">
+              {shortMonth(lastYearMonth)}: {formatAmount(lastYear.transactions)}
+              <Change value={percentChange(current.transactions, lastYear.transactions)} />
+            </span>
+          ) : null}
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">ממוצע לעסקה</span>
+          <span className="stat-value">{current.perTransaction != null ? `₪${formatAverage(current.perTransaction)}` : '—'}</span>
+          {lastYear?.perTransaction != null && current.perTransaction != null && (
+            <span className="stat-sub">
+              {shortMonth(lastYearMonth)}: ₪{formatAverage(lastYear.perTransaction)}
+              <Change value={percentChange(current.perTransaction, lastYear.perTransaction)} />
+            </span>
+          )}
         </div>
         <div className="stat-card">
           <span className="stat-label">סה"כ שכר</span>

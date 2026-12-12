@@ -168,6 +168,9 @@ interface ShiftRow {
   cash: number | string | null
   credit: number | string | null
   tips: number | string | null
+  tips_cash?: number | string | null
+  tips_credit?: number | string | null
+  transactions?: number | string | null
   amount: number | string | null
   submitted_at: string
   updated_at: string | null
@@ -186,6 +189,9 @@ function toShift(row: ShiftRow): Shift {
     cash: num(row.cash),
     credit: num(row.credit),
     tips: num(row.tips),
+    tipsCash: num(row.tips_cash),
+    tipsCredit: num(row.tips_credit),
+    transactions: num(row.transactions),
     amount: num(row.amount),
     submittedAt: row.submitted_at,
     updatedAt: row.updated_at ?? undefined,
@@ -201,10 +207,24 @@ function shiftRow(input: Partial<ShiftInput>): Record<string, unknown> {
   if (input.endTime !== undefined) row.end_time = input.endTime
   if ('note' in input) row.note = input.note?.trim() || null
   // Register fields are written explicitly so clearing a value saves null.
-  for (const [key, column] of [['revenue', 'revenue'], ['cash', 'cash'], ['credit', 'credit'], ['tips', 'tips'], ['amount', 'amount']] as const) {
+  for (const [key, column] of [['revenue', 'revenue'], ['cash', 'cash'], ['credit', 'credit'], ['tips', 'tips'], ['tipsCash', 'tips_cash'], ['tipsCredit', 'tips_credit'], ['transactions', 'transactions'], ['amount', 'amount']] as const) {
     if (key in input) row[column] = input[key] ?? null
   }
   return row
+}
+
+const NEW_REGISTER_COLUMNS = ['tips_cash', 'tips_credit', 'transactions']
+
+/** Until the register columns migration runs, save without them (the tip total is still kept). */
+async function withoutMissingRegisterColumns<R extends { error: { message: string } | null }>(
+  row: Record<string, unknown>,
+  run: (row: Record<string, unknown>) => PromiseLike<R>,
+): Promise<R> {
+  const result = await run(row)
+  if (!result.error || !NEW_REGISTER_COLUMNS.some(column => result.error!.message.includes(column))) return result
+  const fallback = { ...row }
+  for (const column of NEW_REGISTER_COLUMNS) delete fallback[column]
+  return run(fallback)
 }
 
 interface HolidayRow {
@@ -391,13 +411,15 @@ export class SupabaseWorkforceRepository implements WorkforceRepository {
   }
 
   async createShift(input: ShiftInput): Promise<Shift> {
-    const { data, error } = await this.supabase.from('shifts').insert(shiftRow(input)).select().single()
+    const { data, error } = await withoutMissingRegisterColumns(shiftRow(input),
+      row => this.supabase.from('shifts').insert(row).select().single())
     check(error)
     return toShift(data as ShiftRow)
   }
 
   async updateShift(id: string, input: Partial<ShiftInput>): Promise<Shift> {
-    const { data, error } = await this.supabase.from('shifts').update(shiftRow(input)).eq('id', id).select().maybeSingle()
+    const { data, error } = await withoutMissingRegisterColumns(shiftRow(input),
+      row => this.supabase.from('shifts').update(row).eq('id', id).select().maybeSingle())
     check(error)
     if (!data) throw new Error('אי אפשר לערוך את הדיווח. ניתן לערוך רק עד סוף היום שאחרי השליחה.')
     return toShift(data as ShiftRow)
