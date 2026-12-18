@@ -280,9 +280,11 @@ export function ArrangementPage() {
   const statusList = useMemo(() => workers.flatMap(worker => {
     const submission = submissions.find(item => item.employeeId === worker.id)
     if (!submission && !worker.roles.some(role => role === 'employee' || role === 'duty')) return []
+    // Placed in a shift by hand without submitting: not missing anymore.
+    if (!submission && counts.has(worker.id)) return []
     const status: Status = submission ? (submission.isVacation ? 'vacation' : 'submitted') : 'missing'
     return [{ worker, status, count: submission?.selectedSlotIds.length ?? 0 }]
-  }), [workers, submissions])
+  }), [workers, submissions, counts])
 
   const summary = useMemo(() => workers
     .map(worker => ({
