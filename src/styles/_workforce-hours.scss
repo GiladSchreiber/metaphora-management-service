@@ -14,7 +14,7 @@
   padding: 0;
   border-radius: 50%;
   border: 1px solid $line;
-  background: white;
+  background: $raised;
   color: $muted;
   font-size: 0.8rem;
   line-height: 1;
@@ -25,7 +25,7 @@
 .register-section {
   border: 1px solid $line;
   border-radius: 14px;
-  background: white;
+  background: $raised;
   padding: 0 12px;
   margin-bottom: 12px;
 }

@@ -25,11 +25,11 @@
   border-radius: 50%;
   background: $paper;
   border: 1px solid $line;
-  color: $terracotta-dark;
+  color: $accent;
   font-weight: 700;
   text-decoration: none;
 }
-.nav-user.active { border-color: $terracotta; }
+.nav-user.active { border-color: $accent; }
 
 // Sign-in, sign-up and waiting screens.
 .auth-page {
@@ -46,18 +46,18 @@
   padding: 24px 20px;
   box-shadow: $shadow;
 }
-.auth-logo { width: 140px; height: auto; margin: 0 auto 8px; }
+.auth-logo { width: 140px; height: auto; margin: 0 auto 8px; filter: invert(0.93) sepia(0.12); }
 .auth-title { margin: 0 0 4px; text-align: center; font-size: 1.35rem; }
 .auth-lede { margin: 0 0 18px; text-align: center; color: $muted; }
 .auth-card .field input { width: 100%; }
 .auth-links { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .link-btn { background: none; border: 0; padding: 0; color: $green; text-decoration: underline; }
-.local-note { background: #fdf4e3; border: 1px solid #ecd5a8; color: $amber; border-radius: 12px; padding: 8px 12px; margin-bottom: 14px; font-size: 0.92rem; }
+.local-note { background: $amber-soft; border: 1px solid $amber-line; color: $amber; border-radius: 12px; padding: 8px 12px; margin-bottom: 14px; font-size: 0.92rem; }
 
 .field input, .field select { width: 100%; }
 .field input, .field select, .field textarea {
   border: 1px solid $line;
-  background: white;
+  background: $raised;
   border-radius: 12px;
   padding: 10px 12px;
 }
@@ -75,26 +75,44 @@
 }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .data-table th, .data-table td { padding: 10px 12px; text-align: start; border-bottom: 1px solid $line; white-space: nowrap; }
-.data-table th { color: $muted; font-weight: 600; font-size: 0.85rem; background: rgba(243, 238, 228, 0.6); }
+.data-table th { color: $muted; font-weight: 600; font-size: 0.85rem; background: rgba(255, 255, 255, 0.03); }
 .data-table .num { text-align: end; font-variant-numeric: tabular-nums; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .data-table tfoot td { font-weight: 700; border-top: 2px solid $line; border-bottom: 0; }
 .data-table .row-link { cursor: pointer; }
-.data-table .row-link:hover { background: $green-soft; }
+.data-table .row-link:hover { background: rgba(255, 255, 255, 0.04); }
 .data-table .name-cell { font-weight: 600; white-space: normal; }
 
 // Summary numbers.
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
-.stat-card {
-  background: $paper;
+// One block split into cells by 1px lines (the grid background shows through the gaps).
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: $line;
   border: 1px solid $line;
   border-radius: 16px;
-  padding: 12px 14px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+.stat-card {
+  background: $paper;
+  padding: 14px 16px;
   display: grid;
+  align-content: start;
   gap: 4px;
 }
+.stat-card:first-child { background: $accent; color: $on-accent; }
+.stat-card:first-child .stat-label,
+.stat-card:first-child .stat-sub,
+.stat-card:first-child .stat-value,
+.stat-card:first-child .trend-up,
+.stat-card:first-child .trend-down { color: $on-accent; }
+@media (max-width: 760px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .stat-label { color: $muted; font-size: 0.88rem; }
-.stat-value { font-family: $display; font-size: 1.5rem; color: $terracotta-dark; }
+.stat-value { font-size: 1.55rem; font-weight: 700; color: $ink; font-variant-numeric: tabular-nums; }
 .stat-sub { color: $muted; font-size: 0.82rem; }
 .trend-up { color: $green; }
 .trend-down { color: $danger; }
@@ -102,20 +120,20 @@
 // Two or three choices in a row.
 .segmented { display: inline-flex; background: $paper; border: 1px solid $line; border-radius: 999px; padding: 3px; gap: 2px; }
 .segmented button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; color: $muted; }
-.segmented button.on { background: $green-soft; color: $green; font-weight: 650; }
+.segmented button.on { background: $accent; color: $on-accent; font-weight: 700; }
 
 .role-badges { display: flex; flex-wrap: wrap; gap: 4px; }
-.role-badge { border-radius: 999px; padding: 1px 9px; font-size: 0.8rem; border: 1px solid $line; background: white; }
-.role-admin { border-color: #e7c7c3; color: $terracotta-dark; }
-.role-duty { border-color: #b9dccd; color: $green; }
-.role-scheduler { border-color: #ecd5a8; color: $amber; }
+.role-badge { border-radius: 999px; padding: 1px 9px; font-size: 0.8rem; border: 1px solid $line; background: $raised; }
+.role-admin { border-color: $accent-line; color: $accent-strong; }
+.role-duty { border-color: $green-line; color: $green; }
+.role-scheduler { border-color: $amber-line; color: $amber; }
 
 .shift-type { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 0.8rem; background: $green-soft; color: $green; }
-.shift-type-flat { background: #fdf4e3; color: $amber; }
+.shift-type-flat { background: $amber-soft; color: $amber; }
 
 .collapsible { background: $paper; border: 1px solid $line; border-radius: 14px; margin-bottom: 10px; }
 .collapsible > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
 .collapsible > div { padding: 0 14px 12px; }
 
 .warning-list { display: grid; gap: 6px; margin: 12px 0; }
-.warning-item { background: #fdf4e3; border: 1px solid #ecd5a8; color: $amber; border-radius: 12px; padding: 8px 12px; }
+.warning-item { background: $amber-soft; border: 1px solid $amber-line; color: $amber; border-radius: 12px; padding: 8px 12px; }

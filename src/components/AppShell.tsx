@@ -56,14 +56,16 @@ export function AppShell() {
           {me.name.trim().charAt(0)}
         </NavLink>
       </header>
-      {error && <p className="banner" role="alert">{error}</p>}
-      {scheduleError && (
-        <p className="banner" role="alert">
-          {scheduleError}{' '}
-          <button type="button" className="link-btn" onClick={clearScheduleError}>סגירה</button>
-        </p>
-      )}
-      {(admin && appLoading) || (!workforceLoaded && !workforceError) ? <p className="loading page">טוען…</p> : <Outlet />}
+      <div className="shell-main">
+        {error && <p className="banner" role="alert">{error}</p>}
+        {scheduleError && (
+          <p className="banner" role="alert">
+            {scheduleError}{' '}
+            <button type="button" className="link-btn" onClick={clearScheduleError}>סגירה</button>
+          </p>
+        )}
+        {(admin && appLoading) || (!workforceLoaded && !workforceError) ? <p className="loading page">טוען…</p> : <Outlet />}
+      </div>
     </div>
   )
 }

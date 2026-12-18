@@ -1,14 +1,29 @@
-$bg: #f3eee4;
-$paper: #fffdf8;
-$ink: #2c241c;
-$muted: #74685c;
-$line: #e4d8c8;
-$terracotta: #c45c3e;
-$terracotta-dark: #9a3f2b;
-$green: #1e6b56;
-$green-soft: #e7f3ee;
-$danger: #9d342c;
-$amber: #a56b12;
-$shadow: 0 12px 32px rgba(44, 36, 28, 0.06);
-$sans: 'Heebo', system-ui, sans-serif;
-$display: 'Frank Ruhl Libre', 'Times New Roman', serif;
+// Dark theme: espresso background, wine accent, cream text.
+$bg: #161012;
+$paper: #231a1c;
+$raised: #2b2023;
+$ink: #f5ebe3;
+$muted: #ab9894;
+$line: #33262a;
+$line-strong: #422f34;
+$side: #1d1517;
+
+$accent: #e5867c;
+$accent-strong: #f2a59c;
+$accent-soft: rgba(229, 134, 124, 0.14);
+$accent-line: rgba(229, 134, 124, 0.4);
+$on-accent: #1a1012;
+
+$green: #7cc7a5;
+$green-soft: rgba(124, 199, 165, 0.13);
+$green-line: rgba(124, 199, 165, 0.38);
+$danger: #ff7f75;
+$danger-soft: rgba(255, 127, 117, 0.12);
+$danger-line: rgba(255, 127, 117, 0.38);
+$amber: #e6b35c;
+$amber-soft: rgba(230, 179, 92, 0.12);
+$amber-line: rgba(230, 179, 92, 0.38);
+
+$shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+$sans: 'Assistant', system-ui, sans-serif;
+$display: 'Suez One', 'Assistant', serif;

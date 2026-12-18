@@ -2,7 +2,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { direction: rtl; overflow-x: clip; }
+html { direction: rtl; overflow-x: clip; color-scheme: dark; }
 
 body {
   margin: 0;
@@ -11,7 +11,7 @@ body {
   font-family: $sans;
   color: $ink;
   background:
-    radial-gradient(circle at 100% 0, rgba(196, 92, 62, 0.08), transparent 28rem),
+    radial-gradient(circle at 100% 0, rgba(229, 134, 124, 0.06), transparent 28rem),
     $bg;
 }
 
@@ -35,7 +35,7 @@ a { color: $green; }
   justify-content: space-between;
   gap: 8px 16px;
   padding: 12px 16px;
-  background: rgba(243, 238, 228, 0.92);
+  background: rgba(22, 16, 18, 0.92);
   border-bottom: 1px solid $line;
   backdrop-filter: blur(12px);
 }
@@ -50,22 +50,23 @@ a { color: $green; }
   height: 76px;
   max-width: none;
   object-fit: contain;
+  // The logo is black on transparent; show it in cream on the dark background.
+  filter: invert(0.93) sepia(0.12);
 }
 
 .nav { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; }
 
 .nav-link {
   text-decoration: none;
-  color: $ink;
+  color: $muted;
   padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid transparent;
 }
 
 .nav-link.active {
-  background: $paper;
-  border-color: $line;
-  color: $terracotta-dark;
+  background: $line;
+  color: $ink;
   font-weight: 600;
 }
 
@@ -116,7 +117,7 @@ a { color: $green; }
 
 .page-head { margin-bottom: 16px; align-items: center; }
 
-.page-title { margin: 0; font-size: 1.6rem; font-weight: 650; }
+.page-title { margin: 0; font-family: $display; font-size: 1.7rem; font-weight: 400; }
 
 .lede { margin: 4px 0 0; color: $muted; }
 
@@ -148,7 +149,7 @@ a { color: $green; }
   font: inherit;
   font-size: 1rem;
   font-weight: 450;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2374685c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23ab9894' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: left 10px center;
   background-size: 12px 8px;
@@ -183,7 +184,7 @@ a { color: $green; }
 }
 
 .select-option[aria-selected='true'],
-.select-option:hover { background: $green-soft; }
+.select-option:hover { background: $accent-soft; }
 
 .field { display: grid; gap: 6px; margin-bottom: 12px; font-weight: 500; }
 
@@ -199,10 +200,10 @@ textarea { resize: vertical; min-height: 88px; }
   border: 1px solid $line;
 }
 
-.btn-primary { background: $terracotta; color: white; border-color: $terracotta; }
-.btn-primary:hover { background: $terracotta-dark; }
+.btn-primary { background: $accent; color: $on-accent; border-color: $accent; font-weight: 700; }
+.btn-primary:hover { background: $accent-strong; border-color: $accent-strong; }
 .btn-ghost { background: transparent; }
-.btn-danger { background: transparent; color: $danger; border-color: #e7c7c3; }
+.btn-danger { background: transparent; color: $danger; border-color: $danger-line; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 
 .icon-btn {
@@ -233,9 +234,10 @@ textarea { resize: vertical; min-height: 88px; }
 
 .stat-sum {
   margin: 0;
-  font-family: $display;
   font-size: 2.2rem;
-  color: $terracotta-dark;
+  font-weight: 700;
+  color: $ink;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-split { margin: 6px 0 0; color: $muted; }
@@ -251,7 +253,7 @@ textarea { resize: vertical; min-height: 88px; }
 .card, .contact-card {
   background: $paper;
   border: 1px solid $line;
-  border-inline-start: 4px solid $terracotta;
+  border-inline-start: 4px solid $accent;
   border-radius: 16px;
   padding: 12px 14px;
   box-shadow: $shadow;
@@ -338,8 +340,8 @@ textarea { resize: vertical; min-height: 88px; }
   height: 24px;
   border-radius: 999px;
   border: 0;
-  background: rgba(44, 36, 28, 0.7);
-  color: white;
+  background: rgba(0, 0, 0, 0.7);
+  color: $ink;
   display: grid;
   place-items: center;
   font-size: 12px;
@@ -362,12 +364,12 @@ textarea { resize: vertical; min-height: 88px; }
   box-shadow: $shadow;
 }
 
-.capture-button .svg-inline--fa { font-size: 1.6rem; color: $terracotta; }
+.capture-button .svg-inline--fa { font-size: 1.6rem; color: $accent; }
 .capture-button:disabled { opacity: 0.6; }
 
 .notice-card {
-  background: #fdf4e3;
-  border: 1px solid #ecd5a8;
+  background: $amber-soft;
+  border: 1px solid $amber-line;
   border-radius: 14px;
   padding: 12px 14px;
   margin: 0 0 14px;
@@ -411,8 +413,8 @@ textarea { resize: vertical; min-height: 88px; }
   color: $muted;
 }
 
-.badge-warn { background: #fdf4e3; border-color: #ecd5a8; color: $amber; }
-.badge-sent { background: $green-soft; border-color: #b9dccd; color: $green; }
+.badge-warn { background: $amber-soft; border-color: $amber-line; color: $amber; }
+.badge-sent { background: $green-soft; border-color: $green-line; color: $green; }
 
 .selection-bar {
   position: fixed;
@@ -420,9 +422,9 @@ textarea { resize: vertical; min-height: 88px; }
   bottom: 0;
   z-index: 15;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: rgba(255, 253, 248, 0.97);
+  background: rgba(35, 26, 28, 0.97);
   border-top: 1px solid $line;
-  box-shadow: 0 -8px 24px rgba(44, 36, 28, 0.08);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
   display: grid;
   gap: 6px;
   justify-items: center;
@@ -448,7 +450,7 @@ textarea { resize: vertical; min-height: 88px; }
   font-weight: 700;
 }
 
-.check { width: 1.15rem; height: 1.15rem; margin-top: 3px; accent-color: $green; flex: none; }
+.check { width: 1.15rem; height: 1.15rem; margin-top: 3px; accent-color: $accent; flex: none; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -459,13 +461,13 @@ textarea { resize: vertical; min-height: 88px; }
   padding: 8px 12px;
 }
 
-.chip-on { background: $green-soft; border-color: $green; color: $green; font-weight: 650; }
+.chip-on { background: $accent; border-color: $accent; color: $on-accent; font-weight: 700; }
 
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(44, 36, 28, 0.38);
+  background: rgba(0, 0, 0, 0.6);
   display: grid;
   place-items: end center;
   padding: 12px;
@@ -494,7 +496,7 @@ textarea { resize: vertical; min-height: 88px; }
 .banner {
   width: min(960px, calc(100% - 32px));
   margin: 16px auto 0;
-  background: #fdeceb;
+  background: $danger-soft;
   color: $danger;
   border-radius: 12px;
   padding: 12px 14px;
@@ -511,7 +513,7 @@ textarea { resize: vertical; min-height: 88px; }
   min-width: 0;
   background: $paper;
   border: 1px solid $line;
-  border-inline-start: 4px solid $terracotta;
+  border-inline-start: 4px solid $accent;
   border-radius: 12px;
   padding: 8px 6px 8px 12px;
 }
@@ -545,7 +547,7 @@ textarea { resize: vertical; min-height: 88px; }
 .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
 .update {
-  background: white;
+  background: $raised;
   border: 1px solid $line;
   border-radius: 12px;
   padding: 10px 12px;
@@ -573,7 +575,7 @@ textarea { resize: vertical; min-height: 88px; }
 .contact-choices, .contact-account-editor { border: 0; margin: 16px 0; padding: 0; min-width: 0; }
 .contact-choices legend, .contact-account-editor legend { font-weight: 650; margin-bottom: 8px; }
 .contact-category-tags, .contact-ordering { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 0.9rem; }
-.contact-category-tags span { background: white; border: 1px solid $line; border-radius: 20px; padding: 1px 8px; }
+.contact-category-tags span { background: $raised; border: 1px solid $line; border-radius: 20px; padding: 1px 8px; }
 .contact-supplier-info { color: $muted; font-size: 0.9rem; margin-top: 4px; }
 .contact-account-details { margin-top: 6px; overflow-wrap: anywhere; font-size: 0.9rem; }
 .contact-account-details summary { cursor: pointer; color: $muted; }
@@ -591,8 +593,32 @@ textarea { resize: vertical; min-height: 88px; }
 .card-lines { margin-top: 8px; font-size: 0.9rem; }
 .card-lines summary { cursor: pointer; color: $muted; }
 .card-lines ul { list-style: none; margin: 6px 0 0; padding: 0; }
-.card-lines li { display: flex; gap: 4px; padding: 3px 0; border-top: 1px solid rgba(0, 0, 0, 0.06); }
+.card-lines li { display: flex; gap: 4px; padding: 3px 0; border-top: 1px solid $line; }
 .card-lines-total { margin-inline-start: auto; white-space: nowrap; }
 
 .check-line { display: flex; align-items: center; gap: 8px; margin: 12px 0; cursor: pointer; }
 .page-join { justify-content: flex-start; margin: 4px 0 12px; }
+
+// Wide screens: the menu becomes a side bar.
+@media (min-width: 1000px) {
+  .shell { display: flex; align-items: flex-start; }
+  .shell-main { flex: 1; min-width: 0; }
+  .topbar {
+    flex: none;
+    width: 190px;
+    height: 100dvh;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 20px 14px;
+    background: $side;
+    border-bottom: 0;
+    border-inline-end: 1px solid $line;
+    backdrop-filter: none;
+  }
+  .brand-logo { width: 120px; height: auto; }
+  .nav { flex-direction: column; gap: 2px; overflow: visible; }
+  .nav-link { padding: 9px 12px; border-radius: 10px; }
+  .nav-user { margin-top: auto; }
+}

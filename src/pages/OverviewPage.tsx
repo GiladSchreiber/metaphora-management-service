@@ -240,16 +240,16 @@ export function OverviewPage() {
               <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
                 <defs>
                   <linearGradient id="overviewArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#c45c3e" stopOpacity={0.24} />
-                    <stop offset="95%" stopColor="#c45c3e" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#e5867c" stopOpacity={0.24} />
+                    <stop offset="95%" stopColor="#e5867c" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4d8c8" vertical={false} />
-                <XAxis dataKey="name" reversed tick={{ fill: '#74685c', fontSize: 11 }} axisLine={false} tickLine={false} interval={xInterval} />
-                <YAxis orientation="right" tick={{ fill: '#74685c', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={value => `₪${formatAmount(Number(value))}`} width={64} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#33262a" vertical={false} />
+                <XAxis dataKey="name" reversed tick={{ fill: '#ab9894', fontSize: 11 }} axisLine={false} tickLine={false} interval={xInterval} />
+                <YAxis orientation="right" tick={{ fill: '#ab9894', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={value => `₪${formatAmount(Number(value))}`} width={64} />
                 <Tooltip content={<ChartTooltip />} cursor={false} />
-                <Area type="monotone" dataKey='סה"כ' stroke="#c45c3e" strokeWidth={2} fill="url(#overviewArea)" dot={false} activeDot={false} />
-                <Line type="monotone" dataKey="מגמה" stroke="#74685c" strokeWidth={1.5} strokeDasharray="5 3" dot={false} legendType="none" />
+                <Area type="monotone" dataKey='סה"כ' stroke="#e5867c" strokeWidth={2} fill="url(#overviewArea)" dot={false} activeDot={false} />
+                <Line type="monotone" dataKey="מגמה" stroke="#ab9894" strokeWidth={1.5} strokeDasharray="5 3" dot={false} legendType="none" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
