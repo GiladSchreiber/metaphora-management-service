@@ -181,6 +181,8 @@ export interface ScheduleAssignment {
   /** Null = only a trainee note on an empty slot. */
   employeeId: string | null
   internshipNote: string | null
+  /** When the trainee starts (HH:MM), if not with the shift. */
+  internshipStart?: string | null
 }
 
 export interface ScheduleWeek {

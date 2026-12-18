@@ -93,6 +93,13 @@ interface AssignmentDisplay {
   slotId: string
   employeeName: string | null
   internshipNote: string | null
+  internshipStart?: string | null
+}
+
+/** "רון", or "רון (10:00)" when the trainee joins after the shift starts. */
+export function internshipText(assignment: { internshipNote: string | null; internshipStart?: string | null }): string {
+  if (!assignment.internshipNote) return ''
+  return assignment.internshipStart ? `${assignment.internshipNote} (${assignment.internshipStart})` : assignment.internshipNote
 }
 
 /** The WhatsApp text of a published arrangement. Missing slots are bold. */
@@ -103,7 +110,7 @@ export function buildArrangementMessage(title: string, slots: WeekSlot[], assign
     const assignment = bySlot.get(slot.id)
     if (!assignment?.employeeName) return `*${slot.label}*`
     let text = `${assignment.employeeName} (${withEnd ? `${slot.startTime}-${slot.endTime}` : slot.startTime})`
-    if (assignment.internshipNote) text += ` + ${assignment.internshipNote}`
+    if (assignment.internshipNote) text += ` + ${internshipText(assignment)}`
     return text
   }
   for (let dow = 0; dow < 7; dow++) {

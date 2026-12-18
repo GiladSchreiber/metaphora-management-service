@@ -9,6 +9,7 @@ import {
   getEffectiveSlotsForWeek,
   getNextWeekStart,
   getWeekTitle,
+  internshipText,
   weekDayDate,
 } from '../../lib/workforce/scheduling'
 import { DAY_NAMES, isWorker } from '../../lib/workforce/types'
@@ -72,6 +73,7 @@ function SlotRow({ slot, weekStart, workers }: { slot: WeekSlot; weekStart: stri
       slotId: slot.id,
       employeeId: workerId,
       internshipNote: assignment?.internshipNote ?? null,
+      internshipStart: assignment?.internshipStart ?? null,
     }))
   }
 
@@ -93,12 +95,12 @@ function SlotRow({ slot, weekStart, workers }: { slot: WeekSlot; weekStart: stri
               onClick={() => toggle(worker.id)}
             >
               {firstName(worker)}
-              {selected && assignment?.internshipNote && <span className="arr-intern"> + {assignment.internshipNote}</span>}
+              {selected && assignment?.internshipNote && <span className="arr-intern"> + {internshipText(assignment)}</span>}
             </button>
           )
         })}
         {!assignment?.employeeId && assignment?.internshipNote && (
-          <span className="arr-intern">מתלמד/ת: {assignment.internshipNote}</span>
+          <span className="arr-intern">מתלמד/ת: {internshipText(assignment)}</span>
         )}
         <button type="button" className="arr-pill arr-pill-more" onClick={() => setPicking(open => !open)} aria-expanded={picking}>
           {candidates.length ? 'אחר…' : 'אין מועמדים · שיבוץ'}
@@ -140,27 +142,35 @@ function InternshipsModal({ slots, weekStart, onClose }: { slots: WeekSlot[]; we
   const { assignments } = useWeek(weekStart)
   const setAssignment = useScheduleStore(state => state.setAssignment)
   const removeAssignment = useScheduleStore(state => state.removeAssignment)
-  type Row = { slotId: string; name: string }
+  type Row = { slotId: string; name: string; start: string }
   const [rows, setRows] = useState<Row[]>(() => {
-    const existing = assignments.filter(item => item.internshipNote).map(item => ({ slotId: item.slotId, name: item.internshipNote! }))
-    return existing.length ? existing : [{ slotId: '', name: '' }]
+    const existing = assignments.filter(item => item.internshipNote)
+      .map(item => ({ slotId: item.slotId, name: item.internshipNote!, start: item.internshipStart ?? '' }))
+    return existing.length ? existing : [{ slotId: '', name: '', start: '' }]
   })
+  const slotStart = (slotId: string) => slots.find(slot => slot.id === slotId)?.startTime ?? ''
 
   const update = (index: number, patch: Partial<Row>) =>
     setRows(current => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
 
   function save() {
-    const wanted = new Map(rows.filter(row => row.slotId && row.name.trim()).map(row => [row.slotId, row.name.trim()]))
+    // An empty start, or the shift's own start, means the trainee comes for the whole shift.
+    const wanted = new Map(rows.filter(row => row.slotId && row.name.trim()).map(row => [row.slotId, {
+      note: row.name.trim(),
+      start: row.start && row.start !== slotStart(row.slotId) ? row.start : null,
+    }]))
     for (const item of assignments) {
       if (!item.internshipNote && !wanted.has(item.slotId)) continue
-      const note = wanted.get(item.slotId) ?? null
-      if (note === item.internshipNote) continue
+      const next = wanted.get(item.slotId)
+      const note = next?.note ?? null
+      const start = next?.start ?? null
+      if (note === item.internshipNote && start === (item.internshipStart ?? null)) continue
       if (!note && !item.employeeId) quietly(removeAssignment(weekStart, item.slotId))
-      else quietly(setAssignment({ ...item, internshipNote: note }))
+      else quietly(setAssignment({ ...item, internshipNote: note, internshipStart: start }))
     }
-    for (const [slotId, note] of wanted) {
+    for (const [slotId, { note, start }] of wanted) {
       if (assignments.some(item => item.slotId === slotId)) continue
-      quietly(setAssignment({ weekStart, slotId, employeeId: null, internshipNote: note }))
+      quietly(setAssignment({ weekStart, slotId, employeeId: null, internshipNote: note, internshipStart: start }))
     }
     onClose()
   }
@@ -174,12 +184,21 @@ function InternshipsModal({ slots, weekStart, onClose }: { slots: WeekSlot[]; we
             {slots.map(slot => <option key={slot.id} value={slot.id}>{slotOption(slot)}</option>)}
           </select>
           <input value={row.name} onChange={event => update(index, { name: event.target.value })} placeholder="שם המתלמד/ת" aria-label="שם המתלמד/ת" />
+          <input
+            type="time"
+            className="arr-intern-start"
+            value={row.start || slotStart(row.slotId)}
+            onChange={event => update(index, { start: event.target.value })}
+            disabled={!row.slotId}
+            aria-label="שעת התחלה של המתלמד/ת"
+            title="שעת התחלה"
+          />
           <button type="button" className="icon-btn" aria-label="הסרה" disabled={rows.length === 1}
             onClick={() => setRows(current => current.filter((_, i) => i !== index))}>–</button>
         </div>
       ))}
       <div className="form-actions">
-        <button type="button" className="btn" onClick={() => setRows(current => [...current, { slotId: '', name: '' }])}>+ הוספה</button>
+        <button type="button" className="btn" onClick={() => setRows(current => [...current, { slotId: '', name: '', start: '' }])}>+ הוספה</button>
         <button type="button" className="btn btn-primary" onClick={save}>שמירה</button>
       </div>
     </Modal>
@@ -201,7 +220,7 @@ function AddShiftsModal({ slots, weekStart, workers, onClose }: { slots: WeekSlo
     for (const row of rows) {
       if (!row.slotId || !row.workerId) continue
       const existing = assignments.find(item => item.slotId === row.slotId)
-      quietly(setAssignment({ weekStart, slotId: row.slotId, employeeId: row.workerId, internshipNote: existing?.internshipNote ?? null }))
+      quietly(setAssignment({ weekStart, slotId: row.slotId, employeeId: row.workerId, internshipNote: existing?.internshipNote ?? null, internshipStart: existing?.internshipStart ?? null }))
     }
     onClose()
   }
@@ -309,6 +328,7 @@ export function ArrangementPage() {
       slotId: item.slotId,
       employeeName: item.employeeId ? firstName(allWorkers.find(worker => worker.id === item.employeeId)) : null,
       internshipNote: item.internshipNote,
+      internshipStart: item.internshipStart,
     })))
     // Start the clipboard write inside the click, before any await (Safari).
     const copy = navigator.clipboard?.writeText(message).then(() => true, () => false) ?? Promise.resolve(false)
