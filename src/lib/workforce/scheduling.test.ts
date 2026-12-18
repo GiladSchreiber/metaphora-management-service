@@ -89,6 +89,13 @@ describe('buildArrangementMessage', () => {
       .toBe(['*t*', '', 'שני:', '*בוקר*', 'מטבח: שי (11:00-16:00)'].join('\n'))
   })
 
+  it('adds the trainee start time when they join after the shift starts', () => {
+    const text = buildArrangementMessage('t', slots.filter(slot => slot.id === 'a'), [
+      { slotId: 'a', employeeName: 'דנה', internshipNote: 'רון', internshipStart: '10:00' },
+    ])
+    expect(text).toContain('דנה (07:30) + רון (10:00)')
+  })
+
   it('lists names with start times, bolds missing slots, and adds support and duty lines', () => {
     const text = buildArrangementMessage('סידור 06.12.26', slots, [
       { slotId: 'a', employeeName: 'דנה', internshipNote: 'רון' },

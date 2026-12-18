@@ -61,6 +61,7 @@
 .arr-intern { color: $amber; font-size: 0.88rem; }
 
 .arr-modal-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.arr-modal-row input.arr-intern-start { flex: none; width: 6.5rem; }
 .arr-modal-row select, .arr-modal-row input {
   flex: 1;
   min-width: 0;

@@ -328,6 +328,7 @@ interface AssignmentRow {
   slot_id: string
   employee_id: string | null
   internship_note: string | null
+  internship_start?: string | null
 }
 
 interface WeekRow {
@@ -527,6 +528,7 @@ export class SupabaseWorkforceRepository implements WorkforceRepository {
         slotId: row.slot_id,
         employeeId: row.employee_id,
         internshipNote: row.internship_note,
+        internshipStart: row.internship_start ?? null,
       })),
       week: weeks.data ? toWeek(weeks.data as WeekRow) : null,
     }
@@ -553,6 +555,7 @@ export class SupabaseWorkforceRepository implements WorkforceRepository {
       slot_id: input.slotId,
       employee_id: input.employeeId,
       internship_note: input.internshipNote,
+      internship_start: input.internshipNote ? input.internshipStart ?? null : null,
     }, { onConflict: 'week_start,slot_id' })
     check(error)
   }

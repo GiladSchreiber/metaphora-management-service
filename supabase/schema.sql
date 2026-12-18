@@ -599,6 +599,8 @@ create table if not exists public.schedule_assignments (
   slot_id          text not null,
   employee_id      uuid references public.workers(id) on delete set null,
   internship_note  text,
+  -- When the trainee starts, if later than the shift. Null = with the shift.
+  internship_start text check (internship_start ~ '^\d{2}:\d{2}$'),
   primary key (week_start, slot_id)
 );
 

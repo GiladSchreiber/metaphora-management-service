@@ -6,6 +6,7 @@ import {
   getEffectiveSlotsForWeek,
   getNextWeekStart,
   getWeekTitle,
+  internshipText,
   isPastDay,
   weekDayDate,
 } from '../../lib/workforce/scheduling'
@@ -105,7 +106,7 @@ export function ScheduleViewPage() {
                   <span className="muted">{weekDayDate(weekStart, slot.dayOfWeek)}</span>
                   <span>{slot.label}</span>
                   <span className="ltr">{slot.startTime}–{slot.endTime}</span>
-                  {assignment?.internshipNote && <span className="arr-intern">+ {assignment.internshipNote}</span>}
+                  {assignment?.internshipNote && <span className="arr-intern">+ {internshipText(assignment)}</span>}
                 </li>
               )
             })}
@@ -134,7 +135,7 @@ export function ScheduleViewPage() {
                     <span className="ltr muted">{slot.startTime}–{slot.endTime}</span>
                     <span className="view-assignee">
                       {name ?? '—'}
-                      {assignment?.internshipNote && <span className="arr-intern"> + {assignment.internshipNote}</span>}
+                      {assignment?.internshipNote && <span className="arr-intern"> + {internshipText(assignment)}</span>}
                     </span>
                   </div>
                 )
