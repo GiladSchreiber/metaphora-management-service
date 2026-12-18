@@ -47,7 +47,7 @@ export function TeamPage() {
 
   return (
     <main className="page">
-      <PageHead title="צוות" lede="עובדים חדשים נרשמים בעצמם עם המייל שלהם, ומנהל מאשר אותם כאן." />
+      <PageHead title="צוות" />
 
       {pending.length > 0 && (
         <section className="team-pending">
