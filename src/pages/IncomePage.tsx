@@ -29,7 +29,7 @@ export function IncomePage() {
 
   return (
     <main className="page">
-      <PageHead title="הכנסות" lede="לכל יום, הדיווח האחרון עם נתוני קופה. הטיפ הוא סך הטיפים שדווחו באותו יום.">
+      <PageHead title="הכנסות">
         <MonthPicker value={month} onChange={setMonth} allTime />
       </PageHead>
 
