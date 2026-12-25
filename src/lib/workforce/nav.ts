@@ -24,6 +24,7 @@ export function navItems(worker: Worker): NavItem[] {
     { to: '/report', label: 'דיווח' },
     { to: '/my-hours', label: 'השעות שלי' },
     schedule,
+    { to: '/documents', label: 'מסמכים' },
   ]
 }
 

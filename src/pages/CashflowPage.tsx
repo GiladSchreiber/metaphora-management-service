@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExpenseFields } from '../components/ExpenseFields'
+import { ReceivedMark } from '../components/ReceivingChecklist'
 import { CameraIcon, PlusIcon } from '../components/icons'
 import { ReceiptFilesEditor, ReceiptThumb } from '../components/ReceiptFiles'
 import { Select } from '../components/Select'
@@ -31,6 +32,7 @@ import {
   COMPANY_PAYER_LABEL,
   DOC_TYPE_LABELS,
   findDuplicate,
+  hasShortages,
   isSendable,
   payerLabel,
   payerPartners,
@@ -303,11 +305,17 @@ export function CashflowPage() {
                             {formatDate(expense.date)} · {payerLabel(data.partners, expense.payerId)}
                           </div>
                         </button>
-                        <div className={`card-amount${expense.docType === 'credit_note' ? ' credit' : ''}`}>
-                          {formatMoney(signedAmount(expense))}
-                        </div>
+                        {expense.docType === 'delivery_note' ? (
+                          <div className="card-amount not-counted" title="תעודת משלוח לא נספרת בסה״כ">
+                            {expense.amount > 0 ? formatMoney(expense.amount) : '—'}
+                          </div>
+                        ) : (
+                          <div className={`card-amount${expense.docType === 'credit_note' ? ' credit' : ''}`}>
+                            {formatMoney(signedAmount(expense))}
+                          </div>
+                        )}
                       </div>
-                      {(expense.docType || expense.sentAt) && (
+                      {(expense.docType || expense.sentAt || expense.uploadedByName) && (
                         <div className="badges">
                           {expense.docType && (
                             <span className={`badge${expense.docType === 'unread' ? ' badge-warn' : ''}`}>
@@ -318,6 +326,8 @@ export function CashflowPage() {
                             <span className="badge">{expense.supplierName}</span>
                           )}
                           {expense.sentAt && <span className="badge badge-sent">נשלח לרו״ח</span>}
+                          {expense.uploadedByName && <span className="badge">נסרק ע״י {expense.uploadedByName}</span>}
+                          {hasShortages(expense.lines) && <span className="badge badge-issue">חוסרים</span>}
                         </div>
                       )}
                       {expense.description && <p className="card-note">{expense.description}</p>}
@@ -329,6 +339,7 @@ export function CashflowPage() {
                               <li key={i}>
                                 <span>{line.description}</span>
                                 {line.quantity != null && <span className="muted"> × {line.quantity}{line.unit ? ` ${line.unit}` : ''}</span>}
+                                <ReceivedMark line={line} />
                                 {line.lineTotal != null && <span className="card-lines-total">{formatMoney(line.lineTotal)}</span>}
                               </li>
                             ))}

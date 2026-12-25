@@ -21,7 +21,8 @@ doc_type must be one of:
 - "tax_invoice"  – חשבונית מס, including חשבונית מס / קבלה
 - "credit_note"  – חשבונית זיכוי / חשבונית מס זיכוי
 - "receipt"      – קבלה only, or a card-payment slip
-- "other"        – anything else (delivery notes, quotes, orders)
+- "delivery_note" – תעודת משלוח (goods delivered, usually signed on arrival)
+- "other"        – anything else (quotes, orders)
 
 Rules:
 - supplier_name is the ISSUING business (the seller), not the customer. Keep it as printed.
@@ -41,7 +42,7 @@ Rules:
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
-    doc_type: { type: 'STRING', enum: ['tax_invoice', 'credit_note', 'receipt', 'other'] },
+    doc_type: { type: 'STRING', enum: ['tax_invoice', 'credit_note', 'receipt', 'delivery_note', 'other'] },
     supplier_name: { type: 'STRING', nullable: true },
     supplier_tax_id: { type: 'STRING', nullable: true },
     doc_number: { type: 'STRING', nullable: true },

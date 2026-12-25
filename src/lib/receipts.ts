@@ -1,18 +1,19 @@
 // Pure helpers for receipts and invoices on expenses (no browser or Supabase deps).
 // Ported from baroque_worker_service's supplier documents, including the product lines.
 
-import type { DocType, Expense, ExpenseLine, ExtractionResult, Partner } from '../types'
+import type { DocType, Expense, ExpenseLine, ExtractionResult, Partner, ReceivedStatus } from '../types'
 
 export const DOC_TYPE_LABELS: Record<DocType, string> = {
   tax_invoice: 'חשבונית מס',
   credit_note: 'חשבונית זיכוי',
   receipt: 'קבלה',
+  delivery_note: 'תעודת משלוח',
   other: 'אחר',
   unread: 'לא נקרא',
 }
 
 /** Types a person can choose. 'unread' is only set when Gemini fails. */
-export const CHOOSABLE_DOC_TYPES: Exclude<DocType, 'unread'>[] = ['tax_invoice', 'credit_note', 'receipt', 'other']
+export const CHOOSABLE_DOC_TYPES: Exclude<DocType, 'unread'>[] = ['tax_invoice', 'credit_note', 'receipt', 'delivery_note', 'other']
 
 export const COMPANY_PAYER_LABEL = 'מטאפורה'
 
@@ -35,8 +36,10 @@ export function payerLabel(partners: Partner[], payerId: string | null): string 
 
 // ── Amounts ──────────────────────────────────────────────────────────────────
 
-/** Amount as it counts in totals: credit notes subtract. */
+/** Amount as it counts in totals: credit notes subtract. A delivery note does not
+ *  count, since the invoice for the same goods comes later. */
 export function signedAmount(expense: Pick<Expense, 'amount' | 'docType'>): number {
+  if (expense.docType === 'delivery_note') return 0
   return expense.docType === 'credit_note' ? -expense.amount : expense.amount
 }
 
@@ -249,4 +252,24 @@ export function extractionToFields(ex: ExtractionResult) {
     vatAmount: vat.vat,
     amount: vat.total,
   }
+}
+
+// ── Receiving checklist ──────────────────────────────────────────────────────
+
+export const RECEIVED_LABELS: Record<ReceivedStatus, string> = {
+  ok: 'הגיע',
+  partial: 'חלקי',
+  missing: 'חסר',
+}
+
+const NON_GOODS_RE = /פי?קדון|פי?קדונות/
+
+/** Lines to check on arrival. Deposits (פיקדון) are not goods. */
+export function isChecklistLine(line: Pick<ExpenseLine, 'description'>): boolean {
+  return !NON_GOODS_RE.test(line.description)
+}
+
+/** A delivered item was marked missing or arrived only in part. */
+export function hasShortages(lines: Pick<ExpenseLine, 'receivedStatus'>[]): boolean {
+  return lines.some(line => line.receivedStatus === 'partial' || line.receivedStatus === 'missing')
 }

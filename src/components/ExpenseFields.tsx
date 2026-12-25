@@ -4,6 +4,7 @@ import { CHOOSABLE_DOC_TYPES, COMPANY_PAYER_LABEL, DOC_TYPE_LABELS, payerPartner
 import { useAppStore } from '../store/appStore'
 import type { DocType } from '../types'
 import { PlusIcon, TrashIcon } from './icons'
+import { ReceivedMark } from './ReceivingChecklist'
 import { Select } from './Select'
 import { Field } from './ui'
 
@@ -113,7 +114,10 @@ function LineFields({ lines, onChange }: { lines: LineFormValues[]; onChange: (l
       )}
       {lines.map((line, index) => (
         <div key={index} className="expense-line">
-          <input aria-label="פריט" value={line.description} onChange={event => update(index, { description: event.target.value })} />
+          <div className="expense-line-name">
+            <input aria-label="פריט" value={line.description} onChange={event => update(index, { description: event.target.value })} />
+            <ReceivedMark line={line} />
+          </div>
           <input
             aria-label="כמות"
             inputMode="decimal"
