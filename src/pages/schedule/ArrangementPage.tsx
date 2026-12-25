@@ -349,7 +349,7 @@ export function ArrangementPage() {
 
   return (
     <main className="page arrangement-page">
-      <PageHead title={title} lede={published ? 'הסידור פורסם לעובדים' : 'הסידור עוד לא פורסם'} />
+      <PageHead title={title} lede={published ? undefined : 'הסידור עוד לא פורסם'} />
       <ScheduleTabs />
       {loading && <p className="muted">טוען…</p>}
 
@@ -439,7 +439,6 @@ export function ArrangementPage() {
           {copied ? 'הועתק ✓' : published ? 'עדכון' : 'פרסום'}
         </button>
       </div>
-      <p className="muted arr-publish-hint">הפרסום מציג את הסידור לעובדים ומעתיק אותו להדבקה ב-WhatsApp.</p>
 
       {modal === 'interns' && <InternshipsModal slots={slots} weekStart={weekStart} onClose={() => setModal(null)} />}
       {modal === 'add' && <AddShiftsModal slots={slots} weekStart={weekStart} workers={workers} onClose={() => setModal(null)} />}

@@ -2,7 +2,7 @@
 
 import { todayISO } from './format'
 import { amountToString, completeVat, extractionLines, extractionToFields, isValidIsoDate, lastCategoryFor, parseAmount } from './receipts'
-import type { DocType, Expense, ExpenseDraft, ExpenseLine, ExtractionResult } from '../types'
+import type { DocType, Expense, ExpenseDraft, ExpenseLine, ExtractionResult, ReceivedStatus } from '../types'
 
 /** Select value for "the company paid". Stored as a null payer. */
 export const COMPANY_PAYER = 'company'
@@ -14,6 +14,9 @@ export interface LineFormValues {
   unit: string | null
   unitPrice: number | null
   lineTotal: string
+  /** What the team member marked on arrival. Kept as is when an admin edits. */
+  receivedStatus?: ReceivedStatus | null
+  receivedNote?: string
 }
 
 export function lineToForm(line: ExpenseLine): LineFormValues {
@@ -23,6 +26,7 @@ export function lineToForm(line: ExpenseLine): LineFormValues {
     unit: line.unit,
     unitPrice: line.unitPrice,
     lineTotal: amountToString(line.lineTotal),
+    ...(line.receivedStatus ? { receivedStatus: line.receivedStatus, receivedNote: line.receivedNote ?? '' } : {}),
   }
 }
 
@@ -34,6 +38,7 @@ function lineFromForm(line: LineFormValues): ExpenseLine {
     unit: line.unit,
     unitPrice: line.unitPrice,
     lineTotal: parseAmount(line.lineTotal),
+    ...(line.receivedStatus ? { receivedStatus: line.receivedStatus, receivedNote: line.receivedNote?.trim() ?? '' } : {}),
   }
 }
 
@@ -133,7 +138,8 @@ export function formToDraft(form: ExpenseFormValues): { draft: DraftFields } | {
     total: parseAmount(form.amount),
   })
   const amount = vat.total ?? 0
-  if (!unread && !(amount > 0)) return { error: 'יש להזין סכום גדול מאפס' }
+  // A delivery note may have no prices, and it does not count in the totals anyway.
+  if (!unread && form.docType !== 'delivery_note' && !(amount > 0)) return { error: 'יש להזין סכום גדול מאפס' }
   return {
     draft: {
       date: form.date,

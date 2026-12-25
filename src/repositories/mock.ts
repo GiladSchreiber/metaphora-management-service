@@ -143,6 +143,7 @@ export class MockRepository implements Repository {
       receiptUrls: [...kept, ...(input.newReceipts ?? [])],
       lines: input.lines ?? existing?.lines ?? [],
       sentAt: existing?.sentAt ?? null,
+      uploadedByName: existing ? existing.uploadedByName ?? null : input.uploadedByName ?? null,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     }
     data.expenses = existing

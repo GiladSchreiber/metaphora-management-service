@@ -622,3 +622,37 @@ textarea { resize: vertical; min-height: 88px; }
   .nav-link { padding: 9px 12px; border-radius: 10px; }
   .nav-user { margin-top: auto; }
 }
+
+// Receiving checklist on scanned delivery notes (team members), and its marks for admins.
+.checklist { border: 1px solid $line; border-radius: 12px; padding: 10px 12px; margin: 12px 0; }
+.checklist legend { padding: 0; font-weight: 700; float: inline-start; }
+.checklist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.checklist-all { font-size: 0.85rem; padding: 4px 10px; }
+.checklist-all.is-done { color: $green; border-color: $green-line; }
+.checklist ul { list-style: none; margin: 8px 0 0; padding: 0; clear: both; }
+.checklist-item { padding: 8px 0; border-top: 1px solid $line; }
+.checklist-item.is-unset { background: $amber-soft; border-radius: 8px; padding-inline: 6px; }
+.checklist-name { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.checklist-statuses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.checklist-status {
+  font: inherit;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid $line-strong;
+  background: transparent;
+  color: $muted;
+  cursor: pointer;
+}
+.checklist-status.status-ok.is-on { background: $green-soft; border-color: $green; color: $green; }
+.checklist-status.status-partial.is-on { background: $amber-soft; border-color: $amber; color: $amber; }
+.checklist-status.status-missing.is-on { background: $danger-soft; border-color: $danger; color: $danger; }
+.checklist-note { width: 100%; margin-top: 6px; }
+
+.received-mark { font-size: 0.78rem; padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+.received-mark.status-ok { color: $green; }
+.received-mark.status-partial { color: $amber; background: $amber-soft; }
+.received-mark.status-missing { color: $danger; background: $danger-soft; }
+.badge-issue { background: $danger-soft; border-color: $danger-line; color: $danger; }
+.card-amount.not-counted { color: $muted; }
+.expense-line-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.expense-line-name .received-mark { align-self: flex-start; }

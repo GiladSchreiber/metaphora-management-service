@@ -41,6 +41,7 @@ interface ExpenseRow {
   lines?: ExpenseLine[] | null
   sent_at?: string | null
   extraction?: ExtractionResult | null
+  uploaded_by_name?: string | null
   created_at: string
 }
 
@@ -320,6 +321,7 @@ export class SupabaseRepository implements Repository {
         receiptUrls: row.receipt_urls ?? (row.receipt_url ? [row.receipt_url] : []),
         lines: row.lines ?? [],
         sentAt: row.sent_at ?? null,
+        uploadedByName: row.uploaded_by_name ?? null,
         createdAt: row.created_at,
       })),
       contacts: contacts.map(row => ({

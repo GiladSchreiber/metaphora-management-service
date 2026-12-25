@@ -11,7 +11,10 @@ export interface Partner extends NamedRecord {
 export type Category = NamedRecord
 
 /** Documents read from a photo or PDF. 'unread' means Gemini could not read it yet. */
-export type DocType = 'tax_invoice' | 'credit_note' | 'receipt' | 'other' | 'unread'
+export type DocType = 'tax_invoice' | 'credit_note' | 'receipt' | 'delivery_note' | 'other' | 'unread'
+
+/** A team member's check of a delivered item: arrived, arrived in part, or missing. */
+export type ReceivedStatus = 'ok' | 'partial' | 'missing'
 
 /** One product line read from a document. */
 export interface ExpenseLine {
@@ -20,6 +23,9 @@ export interface ExpenseLine {
   unit: string | null
   unitPrice: number | null
   lineTotal: number | null
+  /** Set by the receiving checklist when a team member scans a delivery. */
+  receivedStatus?: ReceivedStatus | null
+  receivedNote?: string
 }
 
 export interface Expense {
@@ -44,6 +50,8 @@ export interface Expense {
   lines: ExpenseLine[]
   /** When the files were sent to the accountant. */
   sentAt: string | null
+  /** The team member who scanned the document. null = entered by an admin. */
+  uploadedByName?: string | null
   createdAt: string
 }
 
@@ -119,6 +127,8 @@ export interface ExpenseDraft {
   keepReceiptUrls?: string[]
   /** New files as data URLs (JPEG or PDF), added after the kept ones. */
   newReceipts?: string[]
+  /** Local mode only: the team member who scanned a new document. */
+  uploadedByName?: string | null
 }
 
 export interface ContactDraft extends Partial<ContactSupplierDetails> {
