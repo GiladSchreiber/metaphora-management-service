@@ -4,8 +4,8 @@ if (g.process) g.process.env.TZ = 'Asia/Jerusalem'
 
 import { describe, expect, it } from 'vitest'
 import {
-  aggregateShifts, averagePerTransaction, buildShiftMessage, buildTipMap, calcSalary, dailyIncome, HOLIDAY_RATE, isWithinEditWindow,
-  PAY_RULES, resolveWage, SHABBAT_RATE, shabbatTimesFor, splitShiftHours,
+  aggregateShifts, averagePerTransaction, buildShiftMessage, buildTipMap, businessTips, calcSalary, dailyIncome, HOLIDAY_RATE, isWithinEditWindow,
+  PAY_RULES, resolveWage, SHABBAT_RATE, shabbatTimesFor, shiftPay, splitShiftHours,
 } from './pay'
 import type { Shift, Worker } from './types'
 
@@ -145,16 +145,8 @@ describe('calcSalary', () => {
     expect(calcSalary(0, 0, 5, 0, 45)).toBeCloseTo(5 * PAY_RULES.supportHourlyRate)
   })
 
-  it('tips up to the threshold add nothing', () => {
-    expect(calcSalary(7, 0, 0, 105, 45)).toBeCloseTo(315)
-  })
-
-  it('only tips above the threshold are added', () => {
-    expect(calcSalary(7, 0, 0, 200, 45)).toBeCloseTo(315 + 95)
-  })
-
-  it('threshold counts regular and Shabbat hours, not support', () => {
-    expect(calcSalary(4, 4, 0, 150, 45)).toBeCloseTo(4 * 45 + 4 * SHABBAT_RATE + 30)
+  it('adds the tips in full, with no per-hour threshold', () => {
+    expect(calcSalary(7, 0, 0, 140, 45)).toBeCloseTo(315 + 140)
     expect(calcSalary(0, 0, 5, 80, 45)).toBeCloseTo(5 * PAY_RULES.supportHourlyRate + 80)
   })
 })
@@ -283,11 +275,66 @@ describe('aggregateShifts', () => {
     expect(pay.hourlySalary).toBeCloseTo(2 * 40 + 2 * 50 + 2 * PAY_RULES.minimumWage)
   })
 
-  it('counts the worker tips once per worked date', () => {
+  it('gives the worker 70% of their tip share, once per worked date', () => {
     const shifts = [shift({ employeeId: 'A', startTime: '09:00', endTime: '14:00', type: 'morning', tips: 200 })]
     const pay = aggregateShifts(shifts, me, buildTipMap(shifts), getTimes, [])
-    expect(pay.tips).toBeCloseTo(200)
-    expect(pay.hourlySalary).toBeCloseTo(5 * 40 + 200 - 5 * PAY_RULES.tipThresholdPerHour)
+    expect(pay.tips).toBeCloseTo(140)
+    expect(pay.hourlySalary).toBeCloseTo(5 * 40 + 140)
+  })
+
+  it('shares 70% of the pool between workers by the hours worked together', () => {
+    const b = worker({ id: 'B' })
+    const shifts = [
+      shift({ employeeId: 'A', startTime: '09:00', endTime: '17:00', type: 'morning', tips: 400 }),
+      shift({ employeeId: 'B', startTime: '13:00', endTime: '17:00', type: 'afternoon' }),
+    ]
+    const tipMap = buildTipMap(shifts)
+    const payA = aggregateShifts(shifts.filter(item => item.employeeId === 'A'), me, tipMap, getTimes, [])
+    const payB = aggregateShifts(shifts.filter(item => item.employeeId === 'B'), b, tipMap, getTimes, [])
+    // A worked 8 of the 12 hours, B 4.
+    expect(payA.tips).toBeCloseTo(400 * (8 / 12) * 0.7)
+    expect(payB.tips).toBeCloseTo(400 * (4 / 12) * 0.7)
+    expect(businessTips(shifts, [me, b], () => true)).toBeCloseTo(400 * 0.3)
+  })
+})
+
+describe('owner', () => {
+  const me = worker()
+  const owner = worker({ id: 'O', name: 'אריאל', isOwner: true })
+  const shifts = [
+    shift({ employeeId: 'O', startTime: '09:00', endTime: '17:00', type: 'morning', tips: 300 }),
+    shift({ employeeId: 'A', startTime: '09:00', endTime: '17:00', type: 'morning' }),
+  ]
+  const tipMap = buildTipMap(shifts)
+
+  it('is paid only the global entries, not hours, tips or travel', () => {
+    const own = [
+      ...shifts.filter(item => item.employeeId === 'O'),
+      shift({ employeeId: 'O', startTime: '00:00', endTime: '00:00', type: 'global', amount: 6000 }),
+    ]
+    const pay = aggregateShifts(own, owner, tipMap, getTimes, [])
+    expect(pay.regular).toBeCloseTo(8)
+    expect(pay.hourlySalary).toBe(0)
+    expect(pay.tips).toBe(0)
+    expect(pay.nesia).toBe(0)
+    expect(pay.global).toBe(6000)
+    expect(pay.salary).toBe(6000)
+  })
+
+  it('gets nothing without a global entry', () => {
+    expect(aggregateShifts(shifts.filter(item => item.employeeId === 'O'), owner, tipMap, getTimes, []).salary).toBe(0)
+  })
+
+  it('their tip share goes to the business, not to the other workers', () => {
+    const payA = aggregateShifts(shifts.filter(item => item.employeeId === 'A'), me, tipMap, getTimes, [])
+    expect(payA.tips).toBeCloseTo(150 * 0.7)
+    expect(businessTips(shifts, [owner, me], () => true)).toBeCloseTo(150 + 150 * 0.3)
+  })
+
+  it('a shift of theirs pays nothing', () => {
+    const result = shiftPay(shifts[0], owner, tipMap, getTimes, [])
+    expect(result.salary).toBe(0)
+    expect(result.tips).toBe(0)
   })
 })
 

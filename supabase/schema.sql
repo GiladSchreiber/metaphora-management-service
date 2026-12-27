@@ -936,3 +936,13 @@ drop policy if exists "team uploads documents" on storage.objects;
 create policy "team uploads documents"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'attachments' and (storage.foldername(name))[1] = 'team' and public.is_active_worker());
+
+-- 202612270001_owner_pay.sql
+-- An owner (e.g. Ariel) is paid only by the global entries an admin adds, never for hours.
+-- Their share of the tips goes to the business.
+-- Run once in the Supabase SQL editor. Safe to run again.
+alter table public.workers
+  add column if not exists is_owner boolean not null default false;
+
+-- Admins set it, like the wage.
+grant update (is_owner) on public.workers to authenticated;

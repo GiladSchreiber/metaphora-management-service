@@ -7,8 +7,8 @@ import type { HolidayPeriod, Shift, ShiftType, Worker } from './types'
 export const PAY_RULES = {
   /** Shabbat and holiday hours are paid as multiples of minimum wage. */
   minimumWage: 35.4,
-  /** Tips up to this much per paid hour are not added to the salary. */
-  tipThresholdPerHour: 15,
+  /** Workers get this part of the tips, shared by the hours worked together. The rest goes to the business. */
+  workerTipShare: 0.7,
   /** Flat hourly rate for weekday shift-lead (אחמ"ש) hours. */
   supportHourlyRate: 50,
   /** Travel per worked shift, unless an admin sets a monthly amount. */
@@ -207,23 +207,21 @@ export function regularHourRate(
 
 /**
  * salary = regularPay + shabbat × 1.5 min wage + holiday × 2 min wage
- *        + max(0, tips − threshold × paid hours) + support × support rate
+ *        + support × support rate + tips (the worker's 70%)
  */
 export function salaryFromParts(parts: {
   regularPay: number
-  regularHours: number
   shabbat: number
   holiday: number
   support: number
   tips: number
 }): number {
-  const paidHours = parts.regularHours + parts.shabbat + parts.holiday
   return (
     parts.regularPay
     + parts.shabbat * SHABBAT_RATE
     + parts.holiday * HOLIDAY_RATE
-    + Math.max(0, parts.tips - PAY_RULES.tipThresholdPerHour * paidHours)
     + parts.support * PAY_RULES.supportHourlyRate
+    + parts.tips
   )
 }
 
@@ -235,7 +233,7 @@ export function calcSalary(
   hourlyWage: number,
   holiday = 0,
 ): number {
-  return salaryFromParts({ regularPay: regular * hourlyWage, regularHours: regular, shabbat, holiday, support, tips })
+  return salaryFromParts({ regularPay: regular * hourlyWage, shabbat, holiday, support, tips })
 }
 
 /**
@@ -288,10 +286,29 @@ export function buildTipMap(allShifts: Shift[]): Map<string, Map<string, number>
 
 export type ShabbatTimes = (date: string) => { fridayStartMins: number; saturdayEndMins: number }
 
-/** Hours and pay of one shift. Tips are the worker's share for that date. */
+/**
+ * An owner (e.g. Ariel) is paid only by the global entries an admin adds. Their hours are
+ * kept for reference but not paid, and their share of the tips, training shifts included,
+ * goes to the business instead of the other workers.
+ */
+export function isOwner(worker: Pick<Worker, 'isOwner'> | undefined): boolean {
+  return worker?.isOwner === true
+}
+
+/** The worker's tips for a date: 70% of their share of the pools, nothing for an owner. */
+function workerTipsOn(
+  date: string,
+  worker: Pick<Worker, 'id' | 'isOwner'>,
+  tipMap: Map<string, Map<string, number>>,
+): number {
+  if (isOwner(worker)) return 0
+  return (tipMap.get(date)?.get(worker.id) ?? 0) * PAY_RULES.workerTipShare
+}
+
+/** Hours and pay of one shift. Tips are the worker's part for that date. */
 export function shiftPay(
   shift: Shift,
-  worker: Pick<Worker, 'id' | 'hourlyWage' | 'wageFrom' | 'prevWage'> | undefined,
+  worker: Pick<Worker, 'id' | 'hourlyWage' | 'wageFrom' | 'prevWage' | 'isOwner'> | undefined,
   tipMap: Map<string, Map<string, number>>,
   getTimes: ShabbatTimes,
   holidayPeriods: HolidayPeriod[],
@@ -302,8 +319,9 @@ export function shiftPay(
   }
   const { fridayStartMins, saturdayEndMins } = getTimes(shift.date)
   const hours = splitShiftHours(shift.date, shift.startTime, shift.endTime, shift.type, fridayStartMins, saturdayEndMins, holidayPeriods)
-  const tips = worker ? tipMap.get(shift.date)?.get(worker.id) ?? 0 : 0
-  const wage = worker ? regularHourRate(shift.type, worker, shift.date) : 0
+  if (!worker || isOwner(worker)) return { hours, tips: 0, salary: 0, isFlat: false }
+  const tips = workerTipsOn(shift.date, worker, tipMap)
+  const wage = regularHourRate(shift.type, worker, shift.date)
   return { hours, tips, salary: calcSalary(hours.regular, hours.shabbat, hours.support, tips, wage, hours.holiday), isFlat: false }
 }
 
@@ -325,7 +343,7 @@ export interface WorkerPay {
   salary: number
 }
 
-/** Monthly pay of one worker. Pass only that worker's shifts for the period. */
+/** Pay of one worker for a period. Pass only that worker's shifts for the period. */
 export function aggregateShifts(
   shifts: Shift[],
   worker: Worker,
@@ -333,6 +351,7 @@ export function aggregateShifts(
   getTimes: ShabbatTimes,
   holidayPeriods: HolidayPeriod[],
 ): WorkerPay {
+  const owner = isOwner(worker)
   let regular = 0, shabbat = 0, holiday = 0, support = 0, weekend = 0, holidayAll = 0
   let globalAmount = 0, taxiAmount = 0, shiftCount = 0, regularPay = 0
   let nesiaOverride: number | null = null
@@ -358,10 +377,11 @@ export function aggregateShifts(
 
   let tips = 0
   const workedDates = new Set(shifts.filter(shift => !isFlatShift(shift.type)).map(shift => shift.date))
-  for (const date of workedDates) tips += tipMap.get(date)?.get(worker.id) ?? 0
+  for (const date of workedDates) tips += workerTipsOn(date, worker, tipMap)
 
-  const hourlySalary = salaryFromParts({ regularPay, regularHours: regular, shabbat, holiday, support, tips })
-  const nesia = nesiaOverride ?? shiftCount * PAY_RULES.travelPerShift
+  // An owner's hours are not paid, and get no automatic travel: only what an admin enters (global).
+  const hourlySalary = owner ? 0 : salaryFromParts({ regularPay, shabbat, holiday, support, tips })
+  const nesia = nesiaOverride ?? (owner ? 0 : shiftCount * PAY_RULES.travelPerShift)
 
   return {
     worker,
@@ -373,6 +393,27 @@ export function aggregateShifts(
     nesia,
     salary: hourlySalary + globalAmount + taxiAmount + nesia,
   }
+}
+
+/**
+ * Tips of a period that stay with the business: the business part (30%) of every pool,
+ * and the owners' shares. Pass all shifts (for whole pools) and the period's dates.
+ */
+export function businessTips(
+  allShifts: Shift[],
+  workers: Pick<Worker, 'id' | 'isOwner'>[],
+  inPeriod: (date: string) => boolean,
+): number {
+  const tipMap = buildTipMap(allShifts)
+  const owners = new Set(workers.filter(isOwner).map(worker => worker.id))
+  let total = 0
+  for (const [date, byWorker] of tipMap) {
+    if (!inPeriod(date)) continue
+    for (const [workerId, share] of byWorker) {
+      total += owners.has(workerId) ? share : share * (1 - PAY_RULES.workerTipShare)
+    }
+  }
+  return total
 }
 
 /** Shabbat window for a date: the month's setting, else the latest earlier month, else the default. */

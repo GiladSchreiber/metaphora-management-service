@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { MonthPicker, PageHead } from '../components/workforce'
 import { currentMonth } from '../lib/workforce/dates'
-import { aggregateShifts, averagePerTransaction, buildTipMap, dailyIncome, formatAmount, formatAverage, shabbatTimesFor, type ShabbatTimes } from '../lib/workforce/pay'
+import { aggregateShifts, averagePerTransaction, buildTipMap, businessTips, dailyIncome, formatAmount, formatAverage, shabbatTimesFor, type ShabbatTimes } from '../lib/workforce/pay'
 import { isWorker, type HolidayPeriod, type Shift, type Worker } from '../lib/workforce/types'
 import { useWorkforceStore } from '../store/workforceStore'
 
@@ -128,8 +128,10 @@ export function OverviewPage() {
       total: inMonth.reduce((sum, shift) => sum + (shift.tips ?? 0), 0),
       cash: inMonth.reduce((sum, shift) => sum + (shift.tipsCash ?? 0), 0),
       credit: inMonth.reduce((sum, shift) => sum + (shift.tipsCredit ?? 0), 0),
+      // 30% of every pool, and the owners' shares.
+      business: businessTips(shifts, workers, date => date.startsWith(month)),
     }
-  }, [shifts, month])
+  }, [shifts, workers, month])
   const salary = useMemo(
     () => totalSalary(shifts, workers, month, getTimes, holidays, tipMap),
     [shifts, workers, month, getTimes, holidays, tipMap],
@@ -197,6 +199,7 @@ export function OverviewPage() {
           {(tips.cash > 0 || tips.credit > 0) && (
             <span className="stat-sub">מזומן ₪{formatAmount(tips.cash)} · אשראי ₪{formatAmount(tips.credit)}</span>
           )}
+          {tips.business > 0 && <span className="stat-sub">נשאר לעסק ₪{formatAmount(tips.business)}</span>}
         </div>
         <div className="stat-card">
           <span className="stat-label">עסקאות</span>

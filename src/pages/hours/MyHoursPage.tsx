@@ -49,7 +49,7 @@ export function MyHoursPage() {
 
   return (
     <main className="page">
-      <PageHead title="השעות שלי" lede="השכר מחושב לפי השעות, תוספת שבת וחג וחלקכם בטיפ. לחיצה על שורה פותחת את הדיווח.">
+      <PageHead title="השעות שלי" lede="השכר מחושב לפי השעות, תוספת שבת וחג ו-70% מחלקכם בטיפ. לחיצה על שורה פותחת את הדיווח.">
         <MonthPicker value={month} onChange={setMonth} months={months} allTime />
       </PageHead>
 
