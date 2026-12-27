@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Field, Modal } from '../../components/ui'
 import { errorMessage } from '../../lib/format'
 import { auth } from '../../repositories/workforce'
-import { useAuthStore } from '../../store/authStore'
+import { rememberedEmail, useAuthStore } from '../../store/authStore'
 import type { WorkerRegistration } from '../../lib/workforce/types'
 
 function AuthCard({ title, lede, children }: { title: string; lede?: ReactNode; children: ReactNode }) {
@@ -27,7 +27,7 @@ export function LoginPage() {
   const signInWithEmail = useAuthStore(state => state.signInWithEmail)
   const signIn = useAuthStore(state => state.signIn)
   const storeError = useAuthStore(state => state.error)
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(rememberedEmail)
   const [password, setPassword] = useState('')
   const [askPassword, setAskPassword] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -199,6 +199,19 @@ export function PendingPage() {
 export function InactivePage() {
   return (
     <AuthCard title="אין גישה" lede="החשבון הזה כבר לא פעיל. אם זו טעות, פנו למנהל.">
+      <div className="auth-links"><SignOutLink /></div>
+    </AuthCard>
+  )
+}
+
+/** Signed in, but the details did not load (usually no connection). Not a sign-out. */
+export function UnreachablePage() {
+  const retry = useAuthStore(state => state.retry)
+  const error = useAuthStore(state => state.error)
+  return (
+    <AuthCard title="אין חיבור" lede="לא הצלחנו לטעון את הפרטים. אתם עדיין מחוברים, בדקו את החיבור ונסו שוב.">
+      {error && <p className="muted ltr">{error}</p>}
+      <button type="button" className="btn btn-primary btn-wide" onClick={() => void retry()}>נסו שוב</button>
       <div className="auth-links"><SignOutLink /></div>
     </AuthCard>
   )
