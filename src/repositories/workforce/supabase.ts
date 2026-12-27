@@ -63,7 +63,10 @@ export class SupabaseAuthGateway implements AuthGateway {
 
   onChange(listener: (email: string | null) => void): () => void {
     const { data } = this.supabase.auth.onAuthStateChange((_event, session) => {
-      listener(session?.user.email ?? null)
+      // Supabase warns against calling it from inside this callback (it can lock up),
+      // so run the listener afterwards.
+      const email = session?.user.email ?? null
+      setTimeout(() => listener(email), 0)
     })
     return () => data.subscription.unsubscribe()
   }
@@ -90,6 +93,14 @@ export class SupabaseAuthGateway implements AuthGateway {
   async signIn(email: string, password: string): Promise<void> {
     const { error } = await this.supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
     if (error) throw new Error('סיסמה שגויה')
+  }
+
+  async resume(email: string): Promise<boolean> {
+    const address = email.trim().toLowerCase()
+    const { error } = await this.supabase.auth.signInWithPassword({ email: address, password: emailOnlyPassword(address) })
+    if (!error) return true
+    if (error.status === 400) return false
+    throw new Error(error.message)
   }
 
   async signOut(): Promise<void> {
@@ -359,9 +370,12 @@ export class SupabaseWorkforceRepository implements WorkforceRepository {
   }
 
   async getMyWorker(): Promise<Worker | null> {
-    const { data: auth } = await this.supabase.auth.getUser()
-    if (!auth.user) return null
-    const { data, error } = await this.supabase.from('workers').select('*').eq('auth_user_id', auth.user.id).maybeSingle()
+    // The saved session, without a network call. The database checks the token anyway.
+    const { data: auth, error: sessionError } = await this.supabase.auth.getSession()
+    if (sessionError) throw new Error(sessionError.message)
+    const user = auth.session?.user
+    if (!user) return null
+    const { data, error } = await this.supabase.from('workers').select('*').eq('auth_user_id', user.id).maybeSingle()
     check(error)
     return data ? toWorker(data as WorkerRow) : null
   }

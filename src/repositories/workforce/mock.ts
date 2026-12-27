@@ -121,6 +121,13 @@ export class MockAuthGateway implements AuthGateway {
     this.start(email)
   }
 
+  async resume(email: string): Promise<boolean> {
+    const worker = read().workers.find(item => item.authEmail === normalizeEmail(email))
+    if (!worker || worker.password) return false
+    this.start(email)
+    return true
+  }
+
   private start(email: string) {
     localStorage.setItem(SESSION_KEY, normalizeEmail(email))
     this.listeners.forEach(listener => listener(normalizeEmail(email)))

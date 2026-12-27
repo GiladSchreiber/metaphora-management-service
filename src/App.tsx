@@ -9,7 +9,7 @@ import { IncomePage } from './pages/IncomePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ReceiptUploadPage } from './pages/ReceiptUploadPage'
 import { TeamDocumentsPage } from './pages/TeamDocumentsPage'
-import { InactivePage, LoadingPage, LoginPage, PendingPage, RegisterPage } from './pages/auth/AuthPages'
+import { InactivePage, LoadingPage, LoginPage, PendingPage, RegisterPage, UnreachablePage } from './pages/auth/AuthPages'
 import { HoursPage } from './pages/hours/HoursPage'
 import { MyHoursPage } from './pages/hours/MyHoursPage'
 import { ReportShiftPage } from './pages/hours/ReportShiftPage'
@@ -75,6 +75,7 @@ function AuthGate() {
   useEffect(() => init(), [init])
 
   if (status === 'loading') return <LoadingPage />
+  if (status === 'unreachable') return <UnreachablePage />
   if (status === 'signedOut') return <LoginPage />
   if (status === 'needsProfile') return <RegisterPage />
   if (status === 'pending') return <PendingPage />

@@ -28,6 +28,11 @@ export interface AuthGateway {
   /** Sign in with the email alone, or report that this account needs its password. */
   signInWithEmail(email: string): Promise<'signedIn' | 'needsPassword'>
   signIn(email: string, password: string): Promise<void>
+  /**
+   * Sign a remembered email back in without asking, as the Baroque site does.
+   * Works only for accounts without their own password. Never creates an account.
+   */
+  resume(email: string): Promise<boolean>
   signOut(): Promise<void>
 }
 
