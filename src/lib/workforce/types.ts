@@ -30,6 +30,11 @@ export interface Worker {
   wageFrom: string | null
   /** Wage for shifts dated before wageFrom. */
   prevWage: number | null
+  /**
+   * An owner (e.g. Ariel): paid only by the global entries an admin adds, never for hours.
+   * Their share of the tips goes to the business.
+   */
+  isOwner?: boolean
   idNumber: string
   phone: string
   bankNumber: string

@@ -122,6 +122,7 @@ interface WorkerRow {
   hourly_wage?: number | string
   wage_from?: string | null
   prev_wage?: number | string | null
+  is_owner?: boolean | null
   id_number?: string
   phone?: string
   bank_number?: string
@@ -141,6 +142,7 @@ function toWorker(row: WorkerRow): Worker {
     hourlyWage: Number(row.hourly_wage ?? 0),
     wageFrom: row.wage_from ?? null,
     prevWage: row.prev_wage == null ? null : Number(row.prev_wage),
+    isOwner: row.is_owner ?? false,
     idNumber: row.id_number ?? '',
     phone: row.phone ?? '',
     bankNumber: row.bank_number ?? '',
@@ -159,6 +161,7 @@ function workerPatchRow(patch: WorkerPatch): Record<string, unknown> {
   if (patch.hourlyWage !== undefined) row.hourly_wage = patch.hourlyWage
   if (patch.wageFrom !== undefined) row.wage_from = patch.wageFrom || null
   if (patch.prevWage !== undefined) row.prev_wage = patch.prevWage
+  if (patch.isOwner !== undefined) row.is_owner = patch.isOwner
   if (patch.idNumber !== undefined) row.id_number = patch.idNumber.trim()
   if (patch.phone !== undefined) row.phone = patch.phone.trim()
   if (patch.bankNumber !== undefined) row.bank_number = patch.bankNumber.trim()
