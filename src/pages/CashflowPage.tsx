@@ -24,6 +24,7 @@ import {
   canShareFiles,
   downloadFile,
   downloadReceipts,
+  shareBatches,
   prepareFile,
   type PendingFile,
 } from '../lib/receiptFiles'
@@ -66,7 +67,8 @@ export function CashflowPage() {
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [preparing, setPreparing] = useState(false)
-  const [prepared, setPrepared] = useState<{ files: File[]; ids: string[] } | null>(null)
+  /** Files ready to share, split into parts that a phone accepts in one share. */
+  const [prepared, setPrepared] = useState<{ batches: File[][]; ids: string[]; next: number } | null>(null)
   const [confirmSent, setConfirmSent] = useState<string[] | null>(null)
   const [retryProgress, setRetryProgress] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -134,11 +136,11 @@ export function CashflowPage() {
     setError('')
     setNotice('')
     try {
-      const files: File[] = []
+      const groups: File[][] = []
       for (const expense of selectedExpenses) {
-        files.push(...await downloadReceipts(expense.receiptUrls, receiptBaseName(expense)))
+        groups.push(await downloadReceipts(expense.receiptUrls, receiptBaseName(expense)))
       }
-      setPrepared({ files, ids: selectedExpenses.map(expense => expense.id) })
+      setPrepared({ batches: shareBatches(groups), ids: selectedExpenses.map(expense => expense.id), next: 0 })
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -146,21 +148,27 @@ export function CashflowPage() {
     }
   }
 
+  // Each part needs its own tap: the browser allows one share per tap.
   async function share() {
     if (!prepared) return
     setError('')
+    const files = prepared.batches[prepared.next]
     try {
-      if (canShareFiles(prepared.files)) {
-        await navigator.share({ files: prepared.files })
+      if (canShareFiles(files)) {
+        await navigator.share({ files })
+        if (prepared.next + 1 < prepared.batches.length) {
+          setPrepared({ ...prepared, next: prepared.next + 1 })
+          return
+        }
       } else {
-        // Desktop: download the files to attach in WhatsApp Web.
-        prepared.files.forEach(downloadFile)
+        // Desktop: download all the files to attach in WhatsApp Web.
+        prepared.batches.flat().forEach(downloadFile)
         setNotice('הקבצים הורדו. צרפו אותם ב-WhatsApp Web.')
       }
       setConfirmSent(prepared.ids)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
-      setError('השיתוף נכשל')
+      setError(`השיתוף נכשל${err instanceof Error && err.name ? ` (${err.name})` : ''}`)
     }
   }
 
@@ -365,10 +373,15 @@ export function CashflowPage() {
       {selectedExpenses.length > 0 && (
         <div className="selection-bar">
           <p className="muted">נבחרו {selectedExpenses.length} הוצאות</p>
+          {prepared && prepared.batches.length > 1 && (
+            <p className="muted">הטלפון לא שולח הרבה קבצים בבת אחת, לכן השליחה מחולקת לחלקים. בכל חלק בחרו את אותה שיחה.</p>
+          )}
           <div className="form-actions">
             {prepared ? (
               <button type="button" className="btn btn-primary" onClick={() => void share()}>
-                שליחה ב-WhatsApp ({prepared.files.length} קבצים)
+                {prepared.batches.length > 1
+                  ? `שליחה ב-WhatsApp: חלק ${prepared.next + 1} מתוך ${prepared.batches.length} (${prepared.batches[prepared.next].length} קבצים)`
+                  : `שליחה ב-WhatsApp (${prepared.batches[0]?.length ?? 0} קבצים)`}
               </button>
             ) : (
               <button type="button" className="btn btn-primary" onClick={() => void prepareShare()} disabled={preparing}>

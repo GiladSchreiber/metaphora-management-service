@@ -138,6 +138,35 @@ export async function downloadReceipts(urls: string[], baseName: string): Promis
   return files
 }
 
+/** Phones reject large shares: Chrome on Android takes at most 10 files, and
+ *  WhatsApp's share sheet on iPhone runs out of memory with many files. */
+export const SHARE_MAX_FILES = 5
+export const SHARE_MAX_BYTES = 15 * 1024 * 1024
+
+/** Split shared files into parts small enough for one share each. The files of
+ *  one document stay in the same part unless they are too many on their own. */
+export function shareBatches(groups: File[][], maxFiles = SHARE_MAX_FILES, maxBytes = SHARE_MAX_BYTES): File[][] {
+  const batches: File[][] = []
+  let batch: File[] = []
+  let bytes = 0
+  const flush = () => {
+    if (batch.length) batches.push(batch)
+    batch = []
+    bytes = 0
+  }
+  for (const group of groups) {
+    const groupBytes = group.reduce((sum, file) => sum + file.size, 0)
+    if (batch.length + group.length > maxFiles || bytes + groupBytes > maxBytes) flush()
+    for (const file of group) {
+      if (batch.length && (batch.length >= maxFiles || bytes + file.size > maxBytes)) flush()
+      batch.push(file)
+      bytes += file.size
+    }
+  }
+  flush()
+  return batches
+}
+
 export function canShareFiles(files: File[]): boolean {
   return typeof navigator !== 'undefined' && !!navigator.canShare && navigator.canShare({ files })
 }
