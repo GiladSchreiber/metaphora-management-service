@@ -33,13 +33,13 @@ describe('buildPayrollTable', () => {
     expect(result[3]).toEqual([208, 0, 8, 0, 200, 0, 5, 1, 'id-a', 'דנה'])
   })
 
-  it('shows only the global amount for an owner, with no hours', () => {
+  it('shows only the global amount for an owner, with 0 hours', () => {
     const owner = { ...worker('o', 'אריאל'), roles: ['admin', 'owner'] as Worker['roles'] }
     const result = table([owner], [
       shift({ employeeId: 'o', date: '2026-05-04', startTime: '09:00', endTime: '14:00' }),
       shift({ employeeId: 'o', date: '2026-05-01', startTime: '00:00', endTime: '00:00', type: 'global', amount: 6000 }),
     ], [])
-    expect(result[3]).toEqual([6000, 0, 0, 6000, '', '', '', '', 'id-o', 'אריאל'])
+    expect(result[3]).toEqual([6000, 0, 0, 6000, 0, 0, 0, 0, 'id-o', 'אריאל'])
   })
 
   it('adds a column per named 200% holiday and a 150% column when used', () => {

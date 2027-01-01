@@ -7,7 +7,7 @@ const round1 = (value: number) => Math.round(value * 10) / 10
  * The monthly hours sheet for the accountant, one row per worker.
  * Columns run from the total to the name, like the Baroque export, so the name
  * ends up on the right when the file opens in Excel.
- * An owner is paid only the global entries, so their hours and shifts are left empty.
+ * An owner is paid only the global entries, so their hours and shifts show as 0.
  * Each named 200% holiday gets its own column. "שעות חג" (150%) appears only when someone has such hours.
  */
 export function buildPayrollTable(input: {
@@ -61,7 +61,7 @@ export function buildPayrollTable(input: {
   ]
   const rows = pay.map(item => {
     const owner = isOwner(item.worker)
-    const hours = (value: number) => (owner ? '' : value)
+    const hours = (value: number) => (owner ? 0 : value)
     return [
       Math.round(item.salary),
       Math.round(item.taxi),
