@@ -4,16 +4,17 @@
  */
 
 /** Positions. A worker can hold several. 'admin' manages everything. */
-export type Role = 'employee' | 'duty' | 'scheduler' | 'admin'
+export type Role = 'employee' | 'duty' | 'scheduler' | 'admin' | 'owner'
 
 export const ROLE_LABELS: Record<Role, string> = {
   employee: 'עובד',
   duty: 'אחמ"ש',
   scheduler: 'סידור עבודה',
   admin: 'מנהל',
+  owner: 'בעלים',
 }
 
-export const ROLE_ORDER: Role[] = ['employee', 'duty', 'scheduler', 'admin']
+export const ROLE_ORDER: Role[] = ['employee', 'duty', 'scheduler', 'admin', 'owner']
 
 /** pending = signed up and waiting for an admin. inactive = removed from the team. */
 export type WorkerStatus = 'pending' | 'active' | 'inactive'
@@ -30,11 +31,6 @@ export interface Worker {
   wageFrom: string | null
   /** Wage for shifts dated before wageFrom. */
   prevWage: number | null
-  /**
-   * An owner (e.g. Ariel): paid only by the global entries an admin adds, never for hours.
-   * Their share of the tips goes to the business.
-   */
-  isOwner?: boolean
   idNumber: string
   phone: string
   bankNumber: string
@@ -228,8 +224,8 @@ export function canReportForOthers(worker: Pick<Worker, 'roles'> | null | undefi
 
 /**
  * Anyone except an admin-only account works shifts.
- * An admin who also holds 'employee' reports hours and appears in salaries.
+ * An admin who also holds 'employee' or 'owner' reports hours and appears in salaries.
  */
 export function isWorker(roles: Role[]): boolean {
-  return !roles.includes('admin') || roles.includes('employee')
+  return !roles.includes('admin') || roles.includes('employee') || roles.includes('owner')
 }

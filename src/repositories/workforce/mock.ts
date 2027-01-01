@@ -164,7 +164,7 @@ export class MockWorkforceRepository implements WorkforceRepository {
       name: input.name.trim(),
       roles: first ? ['admin' as const, 'employee' as const] : ['employee' as const],
       status: 'active' as const,
-      hourlyWage: PAY_RULES.minimumWage,
+      hourlyWage: PAY_RULES.defaultWage,
       wageFrom: null,
       prevWage: null,
       idNumber: input.idNumber.trim(),

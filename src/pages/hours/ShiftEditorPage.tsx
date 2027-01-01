@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ShiftForm } from '../../components/ShiftForm'
 import { ConfirmModal, PageHead } from '../../components/workforce'
+import { defaultEntryDate } from '../../lib/workforce/dates'
 import { canReportForOthers, type ShiftInput } from '../../lib/workforce/types'
 import { useWorkforceStore } from '../../store/workforceStore'
 import { copyShiftMessage } from './shiftMessage'
@@ -16,6 +17,8 @@ export function ShiftEditorPage() {
   const addShift = useWorkforceStore(state => state.addShift)
   const updateShift = useWorkforceStore(state => state.updateShift)
   const deleteShift = useWorkforceStore(state => state.deleteShift)
+  const activeMonth = useWorkforceStore(state => state.activeMonth)
+  const setActiveMonth = useWorkforceStore(state => state.setActiveMonth)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const shift = id ? shifts.find(item => item.id === id) : undefined
@@ -40,6 +43,9 @@ export function ShiftEditorPage() {
     const copied = copyShiftMessage(input, workerName, activeNames)
     if (id) await updateShift(id, input)
     else await addShift(input)
+    // Show the month the entry went into, so it is not hidden behind another month.
+    const savedMonth = input.date.slice(0, 7)
+    if (activeMonth && savedMonth !== activeMonth) setActiveMonth(savedMonth)
     await copied
     navigate(-1)
   }
@@ -56,7 +62,7 @@ export function ShiftEditorPage() {
         <ShiftForm
           key={shift?.id ?? 'new'}
           employeeId={worker.id}
-          initialValues={shift ?? { type: 'global' }}
+          initialValues={shift ?? { type: 'global', date: defaultEntryDate(activeMonth) }}
           onSubmit={submit}
           submitLabel={id ? 'שמירת שינויים' : 'הוספת רשומה'}
           adminMode

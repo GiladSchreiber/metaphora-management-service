@@ -21,8 +21,6 @@ interface WorkerForm {
   hourlyWage: string
   wageFrom: string
   prevWage: string
-  /** Owner: paid only by global entries, tips to the business. */
-  owner: boolean
   idNumber: string
   phone: string
   bankNumber: string
@@ -39,7 +37,6 @@ function formFor(worker: Worker): WorkerForm {
     hourlyWage: String(worker.hourlyWage),
     wageFrom: worker.wageFrom ?? '',
     prevWage: worker.prevWage != null ? String(worker.prevWage) : '',
-    owner: worker.isOwner === true,
     idNumber: worker.idNumber,
     phone: worker.phone,
     bankNumber: worker.bankNumber,
@@ -78,7 +75,7 @@ export function WorkerPage() {
 
   const isMe = worker.id === me.id
 
-  function edit(key: keyof Omit<WorkerForm, 'roles' | 'owner'>) {
+  function edit(key: keyof Omit<WorkerForm, 'roles'>) {
     return (event: { target: { value: string } }) => {
       const value = event.target.value
       setForm(current => {
@@ -120,7 +117,6 @@ export function WorkerPage() {
       hourlyWage: wage,
       wageFrom: current.wageFrom || null,
       prevWage,
-      isOwner: current.owner,
       idNumber: current.idNumber,
       phone: current.phone,
       bankNumber: current.bankNumber,
@@ -217,18 +213,7 @@ export function WorkerPage() {
               <input type="number" inputMode="decimal" min={0} step="0.01" value={form.prevWage} onChange={edit('prevWage')} placeholder="—" />
             </Field>
           </div>
-          <label className="select-all">
-            <input
-              type="checkbox"
-              className="check"
-              checked={form.owner}
-              onChange={event => { const owner = event.target.checked; setForm(current => current && { ...current, owner }) }}
-            />
-            בעלים: בלי שכר שעתי, רק גלובלי
-          </label>
-          {form.owner && (
-            <p className="field-hint">השעות נרשמות אבל לא משולמות. השכר הוא רק מה שמוזן כגלובלי בשעות. החלק של הבעלים בטיפ, גם בהתלמדויות, הולך לעסק.</p>
-          )}
+
           <p className="field-hint">
             אם מולאו, השכר הקודם חל על משמרות שלפני התאריך, והשכר הנוכחי מהתאריך ואילך.
             אם ריקים, השכר הנוכחי חל על כל התקופה.
@@ -289,9 +274,7 @@ export function WorkerPage() {
             <h3 className="section-title">פרטים כלליים</h3>
             <dl className="task-details">
               <Row label="תפקידים"><RoleBadges roles={worker.roles} /></Row>
-              {worker.isOwner
-                ? <Row label="בעלים">רק גלובלי, הטיפ לעסק</Row>
-                : <Row label="שכר לשעה">₪{worker.hourlyWage}</Row>}
+              <Row label="שכר לשעה">₪{worker.hourlyWage}</Row>
               {worker.wageFrom && worker.prevWage != null && (
                 <>
                   <Row label="בתוקף מתאריך">{formatDate(worker.wageFrom)}</Row>
