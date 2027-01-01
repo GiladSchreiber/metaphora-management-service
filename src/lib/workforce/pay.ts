@@ -7,6 +7,8 @@ import type { HolidayPeriod, Shift, ShiftType, Worker } from './types'
 export const PAY_RULES = {
   /** Shabbat and holiday hours are paid as multiples of minimum wage. */
   minimumWage: 35.4,
+  /** Hourly wage a new worker starts at. */
+  defaultWage: 40,
   /** Workers get this part of the tips, shared by the hours worked together. The rest goes to the business. */
   workerTipShare: 0.7,
   /** Flat hourly rate for weekday shift-lead (אחמ"ש) hours. */
@@ -287,18 +289,18 @@ export function buildTipMap(allShifts: Shift[]): Map<string, Map<string, number>
 export type ShabbatTimes = (date: string) => { fridayStartMins: number; saturdayEndMins: number }
 
 /**
- * An owner (e.g. Ariel) is paid only by the global entries an admin adds. Their hours are
- * kept for reference but not paid, and their share of the tips, training shifts included,
- * goes to the business instead of the other workers.
+ * An owner (position בעלים, e.g. Ariel) is paid only by the global entries an admin adds.
+ * Their hours are kept for reference but not paid, and their share of the tips, training
+ * shifts included, goes to the business instead of the other workers.
  */
-export function isOwner(worker: Pick<Worker, 'isOwner'> | undefined): boolean {
-  return worker?.isOwner === true
+export function isOwner(worker: Pick<Worker, 'roles'> | undefined): boolean {
+  return worker?.roles.includes('owner') === true
 }
 
 /** The worker's tips for a date: 70% of their share of the pools, nothing for an owner. */
 function workerTipsOn(
   date: string,
-  worker: Pick<Worker, 'id' | 'isOwner'>,
+  worker: Pick<Worker, 'id' | 'roles'>,
   tipMap: Map<string, Map<string, number>>,
 ): number {
   if (isOwner(worker)) return 0
@@ -308,21 +310,22 @@ function workerTipsOn(
 /** Hours and pay of one shift. Tips are the worker's part for that date. */
 export function shiftPay(
   shift: Shift,
-  worker: Pick<Worker, 'id' | 'hourlyWage' | 'wageFrom' | 'prevWage' | 'isOwner'> | undefined,
+  worker: Pick<Worker, 'id' | 'hourlyWage' | 'wageFrom' | 'prevWage' | 'roles'> | undefined,
   tipMap: Map<string, Map<string, number>>,
   getTimes: ShabbatTimes,
   holidayPeriods: HolidayPeriod[],
-): { hours: HourSplit; tips: number; salary: number; isFlat: boolean } {
+): { hours: HourSplit; tips: number; salary: number; isFlat: boolean; ownerHours: boolean } {
   if (isFlatShift(shift.type)) {
     const salary = shift.type === 'cashier' ? 0 : shift.amount ?? 0
-    return { hours: { ...NO_HOURS }, tips: 0, salary, isFlat: true }
+    return { hours: { ...NO_HOURS }, tips: 0, salary, isFlat: true, ownerHours: false }
   }
   const { fridayStartMins, saturdayEndMins } = getTimes(shift.date)
   const hours = splitShiftHours(shift.date, shift.startTime, shift.endTime, shift.type, fridayStartMins, saturdayEndMins, holidayPeriods)
-  if (!worker || isOwner(worker)) return { hours, tips: 0, salary: 0, isFlat: false }
+  // An owner's hours are shown but not paid: their pay is the global entries.
+  if (!worker || isOwner(worker)) return { hours, tips: 0, salary: 0, isFlat: false, ownerHours: isOwner(worker) }
   const tips = workerTipsOn(shift.date, worker, tipMap)
   const wage = regularHourRate(shift.type, worker, shift.date)
-  return { hours, tips, salary: calcSalary(hours.regular, hours.shabbat, hours.support, tips, wage, hours.holiday), isFlat: false }
+  return { hours, tips, salary: calcSalary(hours.regular, hours.shabbat, hours.support, tips, wage, hours.holiday), isFlat: false, ownerHours: false }
 }
 
 export interface WorkerPay {
@@ -401,7 +404,7 @@ export function aggregateShifts(
  */
 export function businessTips(
   allShifts: Shift[],
-  workers: Pick<Worker, 'id' | 'isOwner'>[],
+  workers: Pick<Worker, 'id' | 'roles'>[],
   inPeriod: (date: string) => boolean,
 ): number {
   const tipMap = buildTipMap(allShifts)

@@ -67,3 +67,11 @@ export function hoursLabel(startTime: string, endTime: string): string {
   const hours = minutes / 60
   return `${hours % 1 === 0 ? hours : hours.toFixed(1)} שעות`
 }
+
+/** A new entry goes into the month on screen: its last day for a past month, else today. */
+export function defaultEntryDate(activeMonth: string, today = shiftDateToday()): string {
+  if (!activeMonth || activeMonth >= today.slice(0, 7)) return today
+  const [year, month] = activeMonth.split('-').map(Number)
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return `${activeMonth}-${String(lastDay).padStart(2, '0')}`
+}

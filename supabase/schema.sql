@@ -271,7 +271,7 @@ create table if not exists public.workers (
   roles         text[] not null default array['employee']::text[]
                 check (roles <@ array['employee', 'duty', 'scheduler', 'admin']::text[]),
   status        text not null default 'pending' check (status in ('pending', 'active', 'inactive')),
-  hourly_wage   numeric(10,2) not null default 35.40 check (hourly_wage >= 0),
+  hourly_wage   numeric(10,2) not null default 40 check (hourly_wage >= 0),
   wage_from     date,
   prev_wage     numeric(10,2) check (prev_wage >= 0),
   id_number     text not null default '',
@@ -946,3 +946,29 @@ alter table public.workers
 
 -- Admins set it, like the wage.
 grant update (is_owner) on public.workers to authenticated;
+
+-- 202612270002_owner_role.sql
+-- Owner (בעלים) becomes a position instead of a separate checkbox.
+-- Run once in the Supabase SQL editor. Safe to run again.
+alter table public.workers drop constraint if exists workers_roles_check;
+alter table public.workers add constraint workers_roles_check
+  check (roles <@ array['employee', 'duty', 'scheduler', 'admin', 'owner']::text[]);
+
+-- Whoever was already marked as an owner keeps it, as a position.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'workers' and column_name = 'is_owner') then
+    update public.workers set roles = array_append(roles, 'owner')
+      where is_owner and not ('owner' = any(roles));
+    alter table public.workers drop column is_owner;
+  end if;
+end $$;
+
+-- 202701010001_default_wage.sql
+-- New workers start at 40 ₪ an hour instead of minimum wage.
+-- Run once in the Supabase SQL editor. Safe to run again.
+alter table public.workers alter column hourly_wage set default 40;
+
+-- Workers still waiting for approval get the new default too.
+update public.workers set hourly_wage = 40 where status = 'pending' and hourly_wage = 35.40;

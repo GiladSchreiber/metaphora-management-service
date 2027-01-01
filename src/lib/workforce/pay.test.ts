@@ -300,7 +300,7 @@ describe('aggregateShifts', () => {
 
 describe('owner', () => {
   const me = worker()
-  const owner = worker({ id: 'O', name: 'אריאל', isOwner: true })
+  const owner = worker({ id: 'O', name: 'אריאל', roles: ['owner'] })
   const shifts = [
     shift({ employeeId: 'O', startTime: '09:00', endTime: '17:00', type: 'morning', tips: 300 }),
     shift({ employeeId: 'A', startTime: '09:00', endTime: '17:00', type: 'morning' }),
@@ -335,6 +335,12 @@ describe('owner', () => {
     const result = shiftPay(shifts[0], owner, tipMap, getTimes, [])
     expect(result.salary).toBe(0)
     expect(result.tips).toBe(0)
+    expect(result.ownerHours).toBe(true)
+    expect(result.hours.regular).toBeGreaterThan(0)
+  })
+
+  it('a worker\'s shift is not marked as owner hours', () => {
+    expect(shiftPay(shifts[0], me, tipMap, getTimes, []).ownerHours).toBe(false)
   })
 })
 

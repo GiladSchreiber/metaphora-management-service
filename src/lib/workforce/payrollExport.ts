@@ -1,4 +1,4 @@
-import { splitShiftHours, type ShabbatTimes, type WorkerPay } from './pay'
+import { isOwner, splitShiftHours, type ShabbatTimes, type WorkerPay } from './pay'
 import type { HolidayPeriod, Shift } from './types'
 
 const round1 = (value: number) => Math.round(value * 10) / 10
@@ -7,6 +7,7 @@ const round1 = (value: number) => Math.round(value * 10) / 10
  * The monthly hours sheet for the accountant, one row per worker.
  * Columns run from the total to the name, like the Baroque export, so the name
  * ends up on the right when the file opens in Excel.
+ * An owner is paid only the global entries, so their hours and shifts are left empty.
  * Each named 200% holiday gets its own column. "שעות חג" (150%) appears only when someone has such hours.
  */
 export function buildPayrollTable(input: {
@@ -30,6 +31,7 @@ export function buildPayrollTable(input: {
   for (const [name, periods] of byName) {
     const perWorker = new Map<string, number>()
     for (const { worker } of pay) {
+      if (isOwner(worker)) continue
       let hours = 0
       for (const shift of shifts) {
         if (shift.employeeId !== worker.id) continue
@@ -41,7 +43,7 @@ export function buildPayrollTable(input: {
     if (perWorker.size > 0) hoursByName.set(name, perWorker)
   }
   const holidayNames = [...hoursByName.keys()]
-  const showHoliday150 = pay.some(item => item.holidayAll - item.holiday > 0.0001)
+  const showHoliday150 = pay.some(item => !isOwner(item.worker) && item.holidayAll - item.holiday > 0.0001)
 
   const headers = [
     'סה"כ',
@@ -57,20 +59,24 @@ export function buildPayrollTable(input: {
     'ת.ז.',
     'שם',
   ]
-  const rows = pay.map(item => [
-    Math.round(item.salary),
-    Math.round(item.taxi),
-    Math.round(item.nesia),
-    Math.round(item.global),
-    Math.round(item.hourlySalary),
-    ...(showHoliday150 ? [round1(item.holidayAll - item.holiday)] : []),
-    ...holidayNames.map(name => round1(hoursByName.get(name)?.get(item.worker.id) ?? 0)),
-    round1(item.weekend),
-    round1(item.regular + item.support),
-    item.shiftCount,
-    item.worker.idNumber,
-    item.worker.name,
-  ])
+  const rows = pay.map(item => {
+    const owner = isOwner(item.worker)
+    const hours = (value: number) => (owner ? '' : value)
+    return [
+      Math.round(item.salary),
+      Math.round(item.taxi),
+      Math.round(item.nesia),
+      Math.round(item.global),
+      hours(Math.round(item.hourlySalary)),
+      ...(showHoliday150 ? [hours(round1(item.holidayAll - item.holiday))] : []),
+      ...holidayNames.map(name => hours(round1(hoursByName.get(name)?.get(item.worker.id) ?? 0))),
+      hours(round1(item.weekend)),
+      hours(round1(item.regular + item.support)),
+      hours(item.shiftCount),
+      item.worker.idNumber,
+      item.worker.name,
+    ]
+  })
   return [[title], [], headers, ...rows]
 }
 

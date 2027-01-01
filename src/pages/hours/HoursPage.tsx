@@ -6,7 +6,7 @@ import { MonthPicker, PageHead, ShiftTypeBadge } from '../../components/workforc
 import { errorMessage } from '../../lib/format'
 import { currentMonth, dateWithDay, monthName, shortDate } from '../../lib/workforce/dates'
 import {
-  aggregateShifts, buildTipMap, formatAmount, formatHours, shabbatTimesFor, shiftPay, type WorkerPay,
+  aggregateShifts, buildTipMap, formatAmount, formatHours, isOwner, shabbatTimesFor, shiftPay, type WorkerPay,
 } from '../../lib/workforce/pay'
 import { buildPayrollTable, downloadCsv, toCsv } from '../../lib/workforce/payrollExport'
 import { isWorker, type Shift } from '../../lib/workforce/types'
@@ -189,6 +189,8 @@ interface PayRow {
   hours: { regular: number; support: number; shabbat: number; holiday: number }
   salary: number
   isFlat: boolean
+  /** An owner's hours: shown, not paid. */
+  ownerHours: boolean
 }
 
 function WorkerDetail({ pay, rows, month, onOpen }: {
@@ -233,16 +235,17 @@ function WorkerDetail({ pay, rows, month, onOpen }: {
             {rows.length === 0 && (
               <tr><td colSpan={5} className="muted">אין משמרות בתקופה זו</td></tr>
             )}
-            {rows.map(({ shift, hours, salary, isFlat }) => (
+            {rows.map(({ shift, hours, salary, isFlat, ownerHours }) => (
               <tr key={shift.id} className="row-link" onClick={() => onOpen(shift.id)}>
                 <td>{shortDate(shift.date)}</td>
                 <td><ShiftTypeBadge type={shift.type} /></td>
                 <td className="num">{isFlat ? '—' : formatHours(hours.regular + hours.support)}</td>
                 <td className="num">{isFlat ? '—' : formatHours(hours.shabbat + hours.holiday)}</td>
-                <td className="num">₪{formatAmount(salary)}</td>
+                <td className="num">{ownerHours ? '—' : `₪${formatAmount(salary)}`}</td>
               </tr>
             ))}
-            {pay.shiftCount > 0 && (
+            {/* An owner gets no automatic travel; show the row only if an amount was set. */}
+            {pay.shiftCount > 0 && (!isOwner(pay.worker) || pay.nesia > 0) && (
               <tr
                 className={month ? 'row-link travel-row' : 'travel-row'}
                 title={month ? 'לחיצה לעריכה' : 'בחרו חודש כדי לערוך נסיעות'}
@@ -331,13 +334,13 @@ function ByDate({ shifts, render, onOpen }: {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(({ shift, name, hours, salary, isFlat }) => (
+                  {rows.map(({ shift, name, hours, salary, isFlat, ownerHours }) => (
                     <tr key={shift.id} className="row-link" onClick={() => onOpen(shift.id)}>
                       <td><ShiftTypeBadge type={shift.type} /></td>
                       <td className="name-cell">{name}</td>
                       <td className="num">{isFlat ? '—' : formatHours(hours.regular + hours.support)}</td>
                       <td className="num">{isFlat ? '—' : formatHours(hours.shabbat + hours.holiday)}</td>
-                      <td className="num">₪{formatAmount(salary)}</td>
+                      <td className="num">{ownerHours ? '—' : `₪${formatAmount(salary)}`}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -144,8 +144,17 @@ export const SHARE_MAX_FILES = 5
 export const SHARE_MAX_BYTES = 15 * 1024 * 1024
 
 /** Split shared files into parts small enough for one share each. The files of
- *  one document stay in the same part unless they are too many on their own. */
+ *  one document stay in the same part unless they are too many on their own.
+ *  Photos and PDFs go in separate parts: WhatsApp sends photos as media and PDFs
+ *  as documents, and a share with both fails with "can't send an empty message". */
 export function shareBatches(groups: File[][], maxFiles = SHARE_MAX_FILES, maxBytes = SHARE_MAX_BYTES): File[][] {
+  const isPdf = (file: File) => isPdfType(file.type) || /\.pdf$/i.test(file.name)
+  const images = groups.map(group => group.filter(file => !isPdf(file))).filter(group => group.length)
+  const pdfs = groups.map(group => group.filter(isPdf)).filter(group => group.length)
+  return [...batchBySize(images, maxFiles, maxBytes), ...batchBySize(pdfs, maxFiles, maxBytes)]
+}
+
+function batchBySize(groups: File[][], maxFiles: number, maxBytes: number): File[][] {
   const batches: File[][] = []
   let batch: File[] = []
   let bytes = 0
